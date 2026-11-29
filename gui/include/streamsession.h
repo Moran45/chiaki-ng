@@ -234,6 +234,9 @@ class StreamSession : public QObject
 		void ApplyHandheldButtons(ChiakiControllerState *state);
 		// Vibración: se anota la primera de cada tipo para saber si la PS5 la está mandando.
 		bool logged_first_rumble = false;
+		// Audio: lo descartado para no acumular retraso (se reporta en el registro cada 10 s).
+		size_t audio_out_catchup_dropped = 0;
+		qint64 audio_out_catchup_logged_ms = 0;
 		bool logged_first_haptic = false;
 		// Factor de la fuerza elegida en la app (0 = apagada, 1 = normal).
 		static float RumbleGain(RumbleHapticsIntensity intensity);

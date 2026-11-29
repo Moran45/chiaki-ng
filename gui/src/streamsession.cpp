@@ -11,6 +11,7 @@
 #include <chiaki/time.h>
 #include "../../lib/src/utils.h"
 
+#include <QDateTime>
 #include <QKeyEvent>
 #include <QMutexLocker>
 #include <QtMath>
@@ -2141,6 +2142,10 @@ void StreamSession::QueueAudioOutData(const QByteArray &audio_data)
 void StreamSession::DrainAudioOutRingBuffer()
 {
 	const size_t target_queue_size = audio_buffer_size * 2;
+	// Rediseño handheld: con la cola de SDL llena, la reserva solo guarda medio búfer (25 ms con el
+	// valor por defecto). Antes podía juntar hasta 8 búferes (400 ms) tras cada ráfaga de pérdida del
+	// Wi-Fi y ese retraso de audio se quedaba el resto de la sesión.
+	const size_t max_ring_backlog = audio_buffer_size / 2;
 
 	while(audio_out)
 	{
@@ -2156,7 +2161,28 @@ void StreamSession::DrainAudioOutRingBuffer()
 		}
 
 		if(SDL_GetQueuedAudioSize(audio_out) >= target_queue_size)
+		{
+			QMutexLocker locker(&audio_out_ring_mutex);
+			size_t capacity = (size_t)audio_out_ring_buf.size();
+			if(capacity > 0 && audio_out_ring_fill > max_ring_backlog)
+			{
+				size_t drop = audio_out_ring_fill - max_ring_backlog;
+				if(audio_out_sample_size > 0)
+					drop -= drop % audio_out_sample_size;
+				audio_out_ring_read_pos = (audio_out_ring_read_pos + drop) % capacity;
+				audio_out_ring_fill -= drop;
+				audio_out_catchup_dropped += drop;
+				const qint64 now = QDateTime::currentMSecsSinceEpoch();
+				if(now - audio_out_catchup_logged_ms > 10000 && audio_out_sample_size > 0)
+				{
+					CHIAKI_LOGI(log.GetChiakiLog(), "Audio: se descartaron %llu ms atrasados para no acumular retraso",
+						(unsigned long long)(audio_out_catchup_dropped / audio_out_sample_size * 1000 / 48000));
+					audio_out_catchup_logged_ms = now;
+					audio_out_catchup_dropped = 0;
+				}
+			}
 			break;
+		}
 
 		QByteArray audio_chunk;
 		{
