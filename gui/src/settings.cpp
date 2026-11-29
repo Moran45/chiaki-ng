@@ -456,7 +456,15 @@ static const QMap<ChiakiVideoResolutionPreset, QString> resolutions = {
 
 static const ChiakiVideoResolutionPreset resolution_default_ps4 = CHIAKI_VIDEO_RESOLUTION_PRESET_720p;
 static const ChiakiVideoResolutionPreset resolution_default_ps5_local = CHIAKI_VIDEO_RESOLUTION_PRESET_1080p;
-static const ChiakiVideoResolutionPreset resolution_default_ps5_remote = CHIAKI_VIDEO_RESOLUTION_PRESET_720p;
+// Rediseño handheld — preset de red para la ROG Ally (pantalla 1080p) y una PS5 por Wi-Fi 5 GHz:
+//  - En casa (local): 1080p60 H.265 a 20 Mbps. Más calidad que los 15 Mbps automáticos sin acercarse
+//    al límite del Wi-Fi, aunque la señal haga dos saltos por aire (PS5 -> router -> Ally).
+//  - Fuera de casa (vía PSN): 1080p60 a 12 Mbps. El límite real es la red donde esté la Ally,
+//    no el plan de internet de la casa.
+// Todo se puede cambiar en Ajustes; estos son solo los valores iniciales.
+static const ChiakiVideoResolutionPreset resolution_default_ps5_remote = CHIAKI_VIDEO_RESOLUTION_PRESET_1080p;
+static const unsigned int bitrate_default_ps5_local = 20000;
+static const unsigned int bitrate_default_ps5_remote = 12000;
 
 ChiakiVideoResolutionPreset Settings::GetResolutionLocalPS4() const
 {
@@ -565,12 +573,12 @@ unsigned int Settings::GetBitrateRemotePS4() const
 
 unsigned int Settings::GetBitrateLocalPS5() const
 {
-	return settings.value("settings/bitrate_local_ps5", 0).toUInt();
+	return settings.value("settings/bitrate_local_ps5", bitrate_default_ps5_local).toUInt();
 }
 
 unsigned int Settings::GetBitrateRemotePS5() const
 {
-	return settings.value("settings/bitrate_remote_ps5", 0).toUInt();
+	return settings.value("settings/bitrate_remote_ps5", bitrate_default_ps5_remote).toUInt();
 }
 
 void Settings::SetBitrateLocalPS4(unsigned int bitrate)
@@ -686,7 +694,9 @@ static const QMap<PlaceboPreset, QString> placebo_preset_values = {
 	{ PlaceboPreset::Custom, "custom" }
 };
 
-static const PlaceboPreset placebo_preset_default = PlaceboPreset::HighQuality;
+// Rediseño handheld: en una pantalla 1080p con stream 1080p no hay escalado que aprovechar;
+// el preset rápido evita filtros y debanding por cuadro (menos tiempo de GPU y batería).
+static const PlaceboPreset placebo_preset_default = PlaceboPreset::Fast;
 
 PlaceboPreset Settings::GetPlaceboPreset() const
 {
