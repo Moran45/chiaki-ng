@@ -28,6 +28,7 @@
 #endif
 
 #include "exception.h"
+#include "psbuttonemulator.h"
 #include "sessionlog.h"
 #include "controllermanager.h"
 #include "settings.h"
@@ -224,6 +225,13 @@ class StreamSession : public QObject
 		QMap<int, uint8_t> touch_tracker;
 		int8_t mouse_touch_id;
 		ChiakiControllerState dpad_touch_state;
+		// Rediseño handheld: botones "virtuales" que manda la interfaz (mini-overlay PS / panel táctil)
+		// y emulación del botón PS con View+Menu para controles sin botón Guide (ROG Ally).
+		uint32_t virtual_buttons = 0;
+		PsButtonEmulator ps_emulator;
+		QElapsedTimer ps_emulator_clock;
+		QTimer *ps_emulator_timer = nullptr;
+		void ApplyHandheldButtons(ChiakiControllerState *state);
 		uint16_t dpad_touch_increment;
 		float trigger_override;
 		float haptic_override;
@@ -343,6 +351,8 @@ class StreamSession : public QObject
 		void Stop();
 		void GoToBed();
 	Q_INVOKABLE bool RequestIDR();
+	// Presiona o suelta un botón del control desde la interfaz (valor de ChiakiControllerButton).
+	Q_INVOKABLE void SetVirtualButton(int button, bool pressed);
 		void ToggleMute();
 		void SetLoginPIN(const QString &pin);
 		void GoHome();

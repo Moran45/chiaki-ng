@@ -1302,4 +1302,93 @@ Item {
                 sessionLoading = false;
         }
     }
+
+    // ---------- Rediseño handheld: mini-overlay táctil ----------
+    // Dos botones pequeños en la esquina superior derecha para la pantalla táctil de la ROG Ally:
+    // PS (toque = centro de control; mantener = lo que haga la consola) y panel táctil (p. ej. el mapa
+    // en GTA V). Los toques sobre ellos no llegan a la consola como toques del panel.
+    Item {
+        id: touchOverlay
+        readonly property int psButton: 1 << 15        // CHIAKI_CONTROLLER_BUTTON_PS
+        readonly property int touchpadButton: 1 << 14  // CHIAKI_CONTROLLER_BUTTON_TOUCHPAD
+        readonly property bool shown: !!Chiaki.session && !sessionLoading && !sessionError
+                                      && !(menuController.open || menuController.closing)
+                                      && !sessionStopDialogActive && !sessionPinDialogActive
+        anchors { top: parent.top; right: parent.right; topMargin: 18; rightMargin: 18 }
+        width: 76
+        height: overlayColumn.implicitHeight
+        visible: shown
+        z: 100
+
+        function publishRect() {
+            if (shown && Chiaki.window) {
+                const p = touchOverlay.mapToItem(null, 0, 0);
+                // Un poco de margen extra para que sea fácil atinarle con el dedo.
+                Chiaki.window.setTouchOverlayRect(Qt.rect(p.x - 12, p.y - 12, width + 24, height + 24));
+            } else if (Chiaki.window) {
+                Chiaki.window.setTouchOverlayRect(Qt.rect(0, 0, 0, 0));
+            }
+            if (Chiaki.window)
+                Chiaki.window.requestOverlayUpdate();
+        }
+        onShownChanged: publishRect()
+        onWidthChanged: publishRect()
+        onHeightChanged: publishRect()
+        Component.onCompleted: publishRect()
+        Component.onDestruction: if (Chiaki.window) Chiaki.window.setTouchOverlayRect(Qt.rect(0, 0, 0, 0))
+        Connections {
+            target: view
+            function onWidthChanged() { touchOverlay.publishRect() }
+            function onHeightChanged() { touchOverlay.publishRect() }
+        }
+
+        component MiniButton: Rectangle {
+            id: mini
+            property int button
+            property string label
+            property bool touchpadIcon: false
+            readonly property bool down: tap.pressed
+            width: 76; height: 76; radius: 38
+            color: down ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(0, 0, 0, 0.45)
+            border.width: 2
+            border.color: Qt.rgba(1, 1, 1, down ? 1.0 : 0.55)
+            opacity: down ? 1.0 : 0.55
+            scale: down ? 0.92 : 1.0
+            onDownChanged: {
+                if (Chiaki.session)
+                    Chiaki.session.SetVirtualButton(mini.button, mini.down);
+                Chiaki.window.requestOverlayUpdate();
+            }
+
+            Label {
+                visible: !mini.touchpadIcon
+                anchors.centerIn: parent
+                text: mini.label
+                color: mini.down ? "black" : "white"
+                font.pixelSize: 24
+                font.weight: Font.Bold
+            }
+            // Ícono del panel táctil: un rectángulo redondeado ancho.
+            Rectangle {
+                visible: mini.touchpadIcon
+                anchors.centerIn: parent
+                width: 40; height: 24; radius: 6
+                color: "transparent"
+                border.width: 3
+                border.color: mini.down ? "black" : "white"
+            }
+
+            TapHandler {
+                id: tap
+                gesturePolicy: TapHandler.WithinBounds
+            }
+        }
+
+        Column {
+            id: overlayColumn
+            spacing: 14
+            MiniButton { button: touchOverlay.psButton; label: "PS" }
+            MiniButton { button: touchOverlay.touchpadButton; touchpadIcon: true }
+        }
+    }
 }

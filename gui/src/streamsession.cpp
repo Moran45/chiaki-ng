@@ -520,6 +520,10 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	chiaki_controller_state_set_idle(&dpad_touch_state);
 	dpad_touch_value = QPair<uint16_t, uint16_t>(0,0);
 	dpad_touch_increment = connect_info.dpad_touch_increment;
+	ps_emulator_clock.start();
+	ps_emulator_timer = new QTimer(this);
+	ps_emulator_timer->setSingleShot(true);
+	connect(ps_emulator_timer, &QTimer::timeout, this, &StreamSession::SendFeedbackState);
 	dpad_touch_timer = new QTimer(this);
 	connect(dpad_touch_timer, &QTimer::timeout, this, &StreamSession::DpadSendFeedbackState);
 	dpad_touch_timer->setInterval(DPAD_TOUCH_UPDATE_INTERVAL_MS);
@@ -896,6 +900,42 @@ void StreamSession::SetLoginPIN(const QString &pin)
 void StreamSession::GoHome()
 {
 	chiaki_session_go_home(&session);
+}
+
+void StreamSession::SetVirtualButton(int button, bool pressed)
+{
+	const uint32_t mask = static_cast<uint32_t>(button);
+	if(pressed)
+		virtual_buttons |= mask;
+	else
+		virtual_buttons &= ~mask;
+	SendFeedbackState();
+}
+
+void StreamSession::ApplyHandheldButtons(ChiakiControllerState *state)
+{
+	if(input_block)
+	{
+		ps_emulator.Reset();
+		return;
+	}
+	// Solo se emula el botón PS si ningún control conectado lo tiene (DualSense/DualShock sí lo tienen).
+	bool has_ps_button = false;
+	for(auto controller : controllers)
+	{
+		if(controller->IsPS())
+		{
+			has_ps_button = true;
+			break;
+		}
+	}
+	ps_emulator.enabled = !has_ps_button;
+	const int64_t now = ps_emulator_clock.elapsed();
+	state->buttons = ps_emulator.Apply(state->buttons, now);
+	const int64_t wait = ps_emulator.NextDeadline(now);
+	if(wait >= 0)
+		ps_emulator_timer->start(static_cast<int>(std::max<int64_t>(wait, 1)));
+	state->buttons |= virtual_buttons;
 }
 
 void StreamSession::HandleMousePressEvent(QMouseEvent *event)
@@ -1316,6 +1356,7 @@ void StreamSession::DpadSendFeedbackState()
 		if(dpad_touch_id >= 0 && !dpad_touch_stop_timer->isActive())
 			dpad_touch_stop_timer->start(NEW_DPAD_TOUCH_INTERVAL_MS);
 	}
+	ApplyHandheldButtons(&state);
 	chiaki_controller_state_or(&state, &state, &dpad_touch_state);
 	chiaki_session_set_controller_state(&session, &state);
 }
@@ -1372,6 +1413,7 @@ void StreamSession::SendFeedbackState()
 		if(dpad_touch_id >= 0 && !dpad_touch_stop_timer->isActive())
 			dpad_touch_stop_timer->start(NEW_DPAD_TOUCH_INTERVAL_MS);
 	}
+	ApplyHandheldButtons(&state);
 	chiaki_controller_state_or(&state, &state, &dpad_touch_state);
 	chiaki_session_set_controller_state(&session, &state);
 }

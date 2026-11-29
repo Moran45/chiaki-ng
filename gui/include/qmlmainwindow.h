@@ -148,6 +148,9 @@ public:
 
     Q_INVOKABLE void grabInput();
     Q_INVOKABLE void releaseInput();
+    // Rediseño handheld: zona del mini-overlay (botón PS / panel táctil), en coordenadas de la ventana.
+    // Los toques y clics que empiezan dentro van a la interfaz en lugar de a la consola.
+    Q_INVOKABLE void setTouchOverlayRect(const QRectF &rect) { touch_overlay_rect = rect; }
     Q_INVOKABLE void requestOverlayUpdate();
     Q_INVOKABLE void setOverlayInteractionActive(bool active);
     Q_INVOKABLE void setStatsOverlayActive(bool active);
@@ -314,6 +317,9 @@ private:
     bool keep_video = false;
     RenderBackend render_backend = RenderBackend::Vulkan;
     int grab_input = 0;
+    QRectF touch_overlay_rect;
+    bool touch_overlay_active = false;
+    bool mouse_overlay_active = false;
     int dropped_frames = 0;
     bool is_window_adjustable = false;
     bool is_stream_window_adjustable = false;
