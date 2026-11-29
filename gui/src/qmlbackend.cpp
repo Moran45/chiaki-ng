@@ -762,7 +762,9 @@ void QmlBackend::setConnectState(PsnConnectState connect_state)
     psn_connect_state = connect_state;
     if(connect_state == PsnConnectState::ConnectFailed)
     {
-        if(!this->settings->GetGeometry().isEmpty())
+        if(QmlMainWindow::consoleFullscreen())
+            window->fullscreenTime();
+        else if(!this->settings->GetGeometry().isEmpty())
         {
             window->setGeometry(this->settings->GetGeometry());
             window->normalTime();
@@ -1164,7 +1166,13 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
         if (session != session_for_connections)
             return;
 
-        if (chiaki_quit_reason_is_error(reason)) {
+        if (reason == CHIAKI_QUIT_REASON_CTRL_LOGIN_REFUSED) {
+            // Rediseño handheld: la causa típica es la pantalla para elegir usuario en la tele.
+            emit sessionError(tr("La PS5 rechazó la conexión"),
+                tr("No aceptó el inicio de sesión de Remote Play. Suele pasar cuando en la tele está la "
+                   "pantalla para elegir usuario o hay un aviso abierto.\n\nElige tu usuario con el control, "
+                   "o pon la PS5 en reposo, y vuelve a conectar."));
+        } else if (chiaki_quit_reason_is_error(reason)) {
             QString m = tr("Chiaki Session has quit") + ":\n" + chiaki_quit_reason_string(reason);
             if (!reason_str.isEmpty())
                 m += "\n" + tr("Reason") + ": \"" + reason_str + "\"";

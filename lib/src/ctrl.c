@@ -71,7 +71,10 @@ typedef enum ctrl_message_type_t {
 
 typedef enum ctrl_login_state_t {
 	CTRL_LOGIN_STATE_SUCCESS = 0x0,
-	CTRL_LOGIN_STATE_PIN_INCORRECT = 0x1
+	CTRL_LOGIN_STATE_PIN_INCORRECT = 0x1,
+	// Rediseño handheld: estado no documentado. La PS5 lo manda cuando no acepta el login (p. ej. está
+	// en la pantalla para elegir usuario); después nunca llegan el session id ni el video.
+	CTRL_LOGIN_STATE_REFUSED = 0x2
 } CtrlLoginState;
 
 struct chiaki_ctrl_message_queue_t
@@ -1091,6 +1094,11 @@ static void ctrl_message_received_login(ChiakiCtrl *ctrl, uint8_t *payload, size
 			}
 			else
 				CHIAKI_LOGW(ctrl->session->log, "Ctrl Login PIN incorrect message, but PIN was not requested");
+			break;
+		case CTRL_LOGIN_STATE_REFUSED:
+			// Rediseño handheld: fallar ya en vez de esperar ~45 s a un video que no va a llegar.
+			CHIAKI_LOGE(ctrl->session->log, "Ctrl received Login message: refused by the console (state %#x)", state);
+			ctrl_failed(ctrl, CHIAKI_QUIT_REASON_CTRL_LOGIN_REFUSED);
 			break;
 		default:
 			CHIAKI_LOGI(ctrl->session->log, "Ctrl received Login message with state: %#x", state);

@@ -3052,7 +3052,7 @@ DialogView {
 
                     C.Button {
                         id: aboutButton
-                        text: qsTr("About %1-ng").arg(Qt.application.name)
+                        text: qsTr("About %1").arg(root.ui.appName)
                         onClicked: aboutDialog.open()
                         Material.roundedScale: Material.SmallScale
                     }
@@ -3113,7 +3113,7 @@ DialogView {
             parent: Overlay.overlay
             x: Math.round((root.width - width) / 2)
             y: Math.round((root.height - height) / 2)
-            title: qsTr("About %1-ng").arg(Qt.application.name)
+            title: qsTr("About %1").arg(root.ui.appName)
             modal: true
             standardButtons: Dialog.Ok
             Material.roundedScale: Material.MediumScale
@@ -3136,17 +3136,18 @@ DialogView {
                     Layout.preferredWidth: 400
                     verticalAlignment: Text.AlignTop
                     wrapMode: Text.Wrap
-                    text: "<h1>chiaki-ng</h1> by Street Pea, version %1
-                        <h2>Fork of Chiaki</h2> by Florian Markl at version 2.1.1
+                    text: "<h1>%1</h1>
+                        <p>Basado en <b>chiaki-ng %2</b> de Street Pea, que a su vez es un fork de
+                        <b>Chiaki</b> de Florian Markl (versión 2.1.1).</p>
 
-                        <p>This program is free software: you can redistribute it and/or modify
-                        it under the terms of the GNU Affero General Public License version 3
-                        as published by the Free Software Foundation.</p>
+                        <p>Este programa es software libre: puedes redistribuirlo y/o modificarlo
+                        bajo los términos de la GNU Affero General Public License versión 3,
+                        publicada por la Free Software Foundation.</p>
 
-                        <p>This program is distributed in the hope that it will be useful,
-                        but WITHOUT ANY WARRANTY; without even the implied warranty of
-                        MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-                        GNU General Public License for more details.</p>".arg(Qt.application.version)
+                        <p>Se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA;
+                        ni siquiera la garantía implícita de COMERCIABILIDAD o IDONEIDAD PARA UN
+                        PROPÓSITO PARTICULAR. Consulta la GNU Affero General Public License para más
+                        detalles.</p>".arg(root.ui.appName).arg(Qt.application.version)
                 }
             }
         }

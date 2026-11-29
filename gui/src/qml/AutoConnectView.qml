@@ -25,6 +25,11 @@ Rectangle {
         failTimer.start();
     }
 
+    // Rediseño handheld: mismo fondo ambiental que el inicio mientras se conecta.
+    AmbientBackground {
+        anchors.fill: parent
+    }
+
     Keys.onEscapePressed: view.cancel()
 
     Shortcut {

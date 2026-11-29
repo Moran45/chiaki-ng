@@ -12,7 +12,31 @@ Item {
     readonly property bool preferSeparateStreamSettingsWindows: Chiaki.window.runtimeRendererBackend === 1 && Chiaki.session
     property bool useSeparateStreamSettingsWindows: false
     Material.theme: Material.Dark
-    Material.accent: "#00a7ff"
+    Material.accent: ui.accent
+    // Ajustes, diálogos y barras heredan la paleta del rediseño en lugar del gris de Material.
+    Material.background: ui.surface
+    Material.primary: "#0d1324"
+    Material.foreground: ui.text
+
+    // Paleta del rediseño "handheld" (estilo consola). Todas las vistas la usan vía root.ui.
+    // El arranque (AmbientBackground) corre solo la primera vez que aparece el inicio.
+    property bool bootDone: false
+
+    readonly property QtObject ui: QtObject {
+        // Nombre que se muestra en la interfaz. Los ajustes internos siguen bajo «Chiaki»
+        // (QSettings) para conservar las consolas registradas y la sesión de PSN.
+        readonly property string appShortName: "ATENEA"
+        readonly property string appProduct: "Portal"
+        readonly property string appName: appShortName + ": " + appProduct
+        readonly property color bg: "#080b14"
+        readonly property color surface: "#121829"
+        readonly property color accent: "#2f6bff"
+        readonly property color psn: "#4c8dff"
+        readonly property color ok: "#35d07f"
+        readonly property color warn: "#ffb547"
+        readonly property color text: "#f2f4fa"
+        readonly property color muted: "#97a0b8"
+    }
 
     function controllerButton(name) {
         let type = "deck";
@@ -109,6 +133,12 @@ Item {
        }
        else
         stack.pop();
+    }
+
+    // Rediseño handheld: animación de apagado al poner la PS5 en reposo o al salir.
+    // callback (opcional) corre cuando la luz se apaga, antes de que se desvanezca el negro.
+    function playPowerOff(caption, callback) {
+        powerOff.play(caption, callback);
     }
 
     function showMainView() {
@@ -243,6 +273,8 @@ Item {
     }
 
     Component.onCompleted: {
+        if (Chiaki.session || Chiaki.autoConnect)
+            root.bootDone = true;
         if (Chiaki.session)
             stack.replace(stack.get(0), streamViewComponent, {}, StackView.Immediate);
         else if (Chiaki.autoConnect)
@@ -558,7 +590,107 @@ Item {
         }
 
         function onWakeupStartInitiated() {
+            root.bootDone = true;
             stack.replace(stack.get(0), autoConnectViewComponent, {}, StackView.Immediate);
+        }
+    }
+
+    Item {
+        id: powerOff
+        anchors.fill: parent
+        z: 1000
+        visible: false
+        property var finished: null
+
+        function play(caption, callback) {
+            powerOffCaption.text = caption || "";
+            finished = callback || null;
+            beam.width = 0;
+            beam.opacity = 0;
+            dot.opacity = 0;
+            dot.scale = 1;
+            powerOffCaption.opacity = 0;
+            shade.opacity = 0;
+            visible = true;
+            powerOffAnimation.restart();
+        }
+
+        MouseArea { anchors.fill: parent; enabled: powerOff.visible } // bloquea clics durante la animación
+
+        Rectangle { id: shade; anchors.fill: parent; color: "black"; opacity: 0 }
+        Rectangle { // halo de la línea
+            anchors.centerIn: parent
+            width: beam.width * 1.1
+            height: 46
+            radius: 23
+            opacity: beam.opacity * 0.5
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: Qt.rgba(0.3, 0.5, 1.0, 0.45) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
+        Rectangle {
+            id: beam
+            anchors.centerIn: parent
+            width: 0
+            height: 3
+            radius: 1.5
+            opacity: 0
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.15; color: "#cfe0ff" }
+                GradientStop { position: 0.85; color: "#cfe0ff" }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
+        Rectangle {
+            id: dot
+            anchors.centerIn: parent
+            width: 12; height: 12; radius: 6
+            color: "white"
+            opacity: 0
+        }
+        Label {
+            id: powerOffCaption
+            anchors { horizontalCenter: parent.horizontalCenter; top: parent.verticalCenter; topMargin: 60 }
+            color: ui.muted
+            font.pixelSize: 24
+            opacity: 0
+        }
+
+        SequentialAnimation {
+            id: powerOffAnimation
+            NumberAnimation { target: shade; property: "opacity"; to: 0.94; duration: 350; easing.type: Easing.OutQuad }
+            ParallelAnimation {
+                NumberAnimation { target: beam; property: "opacity"; to: 1; duration: 200 }
+                NumberAnimation { target: beam; property: "width"; from: 0; to: root.width * 0.7; duration: 480; easing.type: Easing.OutCubic }
+                NumberAnimation { target: powerOffCaption; property: "opacity"; to: 1; duration: 350 }
+            }
+            PauseAnimation { duration: 300 }
+            NumberAnimation { target: beam; property: "width"; to: 10; duration: 450; easing.type: Easing.InCubic }
+            ParallelAnimation {
+                NumberAnimation { target: beam; property: "opacity"; to: 0; duration: 120 }
+                NumberAnimation { target: dot; property: "opacity"; from: 0; to: 1; duration: 120 }
+            }
+            NumberAnimation { target: dot; property: "scale"; from: 1; to: 0.1; duration: 520; easing.type: Easing.InQuad }
+            ParallelAnimation {
+                NumberAnimation { target: dot; property: "opacity"; to: 0; duration: 260 }
+                NumberAnimation { target: powerOffCaption; property: "opacity"; to: 0; duration: 260 }
+            }
+            ScriptAction {
+                script: {
+                    const cb = powerOff.finished;
+                    powerOff.finished = null;
+                    if (cb)
+                        cb();
+                }
+            }
+            PauseAnimation { duration: 200 }
+            NumberAnimation { target: shade; property: "opacity"; to: 0; duration: 500; easing.type: Easing.InOutQuad }
+            ScriptAction { script: powerOff.visible = false }
         }
     }
 
