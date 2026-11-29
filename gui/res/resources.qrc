@@ -2,6 +2,17 @@
   <qresource prefix="/icons">
     <file>settings-20px.svg</file>
     <file>particle-glow.png</file>
+    <file>hh-play.svg</file>
+    <file>hh-mic.svg</file>
+    <file>hh-mic-off.svg</file>
+    <file>hh-volume.svg</file>
+    <file>hh-aspect.svg</file>
+    <file>hh-quality.svg</file>
+    <file>hh-moon.svg</file>
+    <file>hh-power.svg</file>
+    <file>hh-touchpad.svg</file>
+    <file>hh-tune.svg</file>
+    <file>hh-display.svg</file>
     <file>particle-soft.png</file>
     <file>add-24px.svg</file>
     <file>discover-24px.svg</file>
