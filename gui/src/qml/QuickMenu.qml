@@ -125,8 +125,13 @@ FocusScope {
         case "disconnect":
             if (armed === id) {
                 armed = "";
-                if (Chiaki.session) Chiaki.stopSession(id === "rest");
-                else qm.closeRequested();
+                if (Chiaki.session) {
+                    Chiaki.stopSession(id === "rest");
+                    if (id === "rest")
+                        root.playPowerOff(qsTr("Poniendo la PS5 en reposo"));
+                } else {
+                    qm.closeRequested();
+                }
             } else {
                 armed = id;
                 disarmTimer.restart();

@@ -99,7 +99,7 @@ Pane {
             root.showConfirmDialog(qsTr("Ocultar consola"), qsTr("¿Seguro que quieres ocultar esta consola?") + "\n\n" + qsTr("Puedes volver a mostrarla en Ajustes → Consolas → Consolas ocultas."), () => Chiaki.hideHost(h.mac, h.name));
     }
     function askQuit() {
-        root.showConfirmDialog(qsTr("Salir"), qsTr("¿Cerrar %1?").arg(root.ui.appName), () => Qt.quit());
+        root.showConfirmDialog(qsTr("Salir"), qsTr("¿Cerrar %1?").arg(root.ui.appName), () => root.playPowerOff(qsTr("Hasta luego"), () => Qt.quit()));
     }
     function openMenu() { menuList.currentIndex = 0; menuOpen = true; }
     function closeMenu() { menuOpen = false; }

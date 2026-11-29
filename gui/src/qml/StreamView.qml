@@ -581,7 +581,7 @@ Item {
             sessionStopDialogActive = false;
             view.updateOverlayInteractionActive();
             if (closeAction)
-                Chiaki.stopSession(closeAction == 1);
+                Chiaki.stopSession(closeAction == 1); if (closeAction == 1) root.playPowerOff(qsTr("Poniendo la PS5 en reposo"));
         }
 
         ColumnLayout {
@@ -668,7 +668,7 @@ Item {
             } else {
                 view.releaseInput();
                 if (closeAction)
-                    Chiaki.stopSession(closeAction === 1);
+                    Chiaki.stopSession(closeAction === 1); if (closeAction == 1) root.playPowerOff(qsTr("Poniendo la PS5 en reposo"));
             }
             view.updateOverlayInteractionActive();
         }
