@@ -902,6 +902,47 @@ void StreamSession::GoHome()
 	chiaki_session_go_home(&session);
 }
 
+float StreamSession::RumbleGain(RumbleHapticsIntensity intensity)
+{
+	switch(intensity)
+	{
+		case RumbleHapticsIntensity::Off: return 0.0f;
+		case RumbleHapticsIntensity::VeryWeak: return 0.25f;
+		case RumbleHapticsIntensity::Weak: return 0.5f;
+		case RumbleHapticsIntensity::Normal: return 1.0f;
+		case RumbleHapticsIntensity::Strong: return 1.6f;
+		case RumbleHapticsIntensity::VeryStrong: return 2.5f;
+	}
+	return 1.0f;
+}
+
+void StreamSession::SetRumbleIntensity(int intensity)
+{
+	if(intensity < static_cast<int>(RumbleHapticsIntensity::Off) || intensity > static_cast<int>(RumbleHapticsIntensity::VeryStrong))
+		return;
+	rumble_haptics_intensity = static_cast<RumbleHapticsIntensity>(intensity);
+	CHIAKI_LOGI(log.GetChiakiLog(), "Vibración: fuerza cambiada a %d desde la app", intensity);
+	if(rumble_haptics_intensity == RumbleHapticsIntensity::Off)
+	{
+		for(auto controller : controllers)
+			controller->SetRumble(0, 0);
+	}
+}
+
+void StreamSession::PreviewRumble()
+{
+	const float gain = RumbleGain(rumble_haptics_intensity);
+	if(gain <= 0.0f)
+		return;
+	const uint16_t strength = static_cast<uint16_t>(qMin(65535.0f, 22000.0f * gain));
+	for(auto controller : controllers)
+		controller->SetHapticRumble(strength, strength);
+	QTimer::singleShot(220, this, [this]() {
+		for(auto controller : controllers)
+			controller->SetHapticRumble(0, 0);
+	});
+}
+
 void StreamSession::SetVirtualButton(int button, bool pressed)
 {
 	const uint32_t mask = static_cast<uint32_t>(button);
@@ -2348,6 +2389,11 @@ void StreamSession::PushHapticsFrame(uint8_t *buf, size_t buf_size)
 		left = ((left > 0 && left < (1 << 9)) ? (1 << 9) : left);
 		right = ((right > 0 && right < (1 << 9)) ? (1 << 9) : right);
 		uint16_t strength = (left > right) ? left : right;
+		if(!logged_first_haptic)
+		{
+			logged_first_haptic = true;
+			CHIAKI_LOGI(log.GetChiakiLog(), "Vibración: primer háptico de la PS5 convertido a vibración (fuerza %u de 65535)", (unsigned)strength);
+		}
 		bool send_rumble_haptics = false;
 		for(auto controller : controllers)
 		{
@@ -2458,8 +2504,17 @@ void StreamSession::Event(ChiakiEvent *event)
 				return;
 			uint8_t left = event->rumble.left;
 			uint8_t right = event->rumble.right;
-			uint8_t left_adj = left * rumble_multiplier;
-			uint8_t right_adj = right * rumble_multiplier;
+			// Rediseño handheld: la fuerza elegida en la app también escala la vibración clásica
+			// (juegos de PS4) en controles que no son DualSense; los motores de la Ally son chicos.
+			const float gain = rumble_multiplier * RumbleGain(rumble_haptics_intensity);
+			uint8_t left_adj = static_cast<uint8_t>(qMin(255.0f, left * gain));
+			uint8_t right_adj = static_cast<uint8_t>(qMin(255.0f, right * gain));
+			if(!logged_first_rumble && (left || right))
+			{
+				logged_first_rumble = true;
+				CHIAKI_LOGI(log.GetChiakiLog(), "Vibración: primera vibración clásica de la PS5 (%u, %u), enviada como (%u, %u)",
+					(unsigned)left, (unsigned)right, (unsigned)left_adj, (unsigned)right_adj);
+			}
 			QMetaObject::invokeMethod(this, [this, left, right, left_adj, right_adj]() {
 				for(auto controller : controllers)
 				{
@@ -2535,6 +2590,8 @@ void StreamSession::Event(ChiakiEvent *event)
 			break;
 		}
 		case CHIAKI_EVENT_HAPTIC_INTENSITY: {
+			CHIAKI_LOGI(log.GetChiakiLog(), "Vibración: la PS5 pide intensidad %s",
+				event->intensity == Off ? "apagada" : event->intensity == Weak ? "débil" : event->intensity == Medium ? "media" : "fuerte");
 			switch(event->intensity)
 			{
 				case Off: {

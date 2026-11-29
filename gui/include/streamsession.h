@@ -232,6 +232,11 @@ class StreamSession : public QObject
 		QElapsedTimer ps_emulator_clock;
 		QTimer *ps_emulator_timer = nullptr;
 		void ApplyHandheldButtons(ChiakiControllerState *state);
+		// Vibración: se anota la primera de cada tipo para saber si la PS5 la está mandando.
+		bool logged_first_rumble = false;
+		bool logged_first_haptic = false;
+		// Factor de la fuerza elegida en la app (0 = apagada, 1 = normal).
+		static float RumbleGain(RumbleHapticsIntensity intensity);
 		uint16_t dpad_touch_increment;
 		float trigger_override;
 		float haptic_override;
@@ -353,6 +358,10 @@ class StreamSession : public QObject
 	Q_INVOKABLE bool RequestIDR();
 	// Presiona o suelta un botón del control desde la interfaz (valor de ChiakiControllerButton).
 	Q_INVOKABLE void SetVirtualButton(int button, bool pressed);
+	// Fuerza de la vibración durante la sesión (valor de RumbleHapticsIntensity; 0 = apagada).
+	Q_INVOKABLE void SetRumbleIntensity(int intensity);
+	// Pulso corto para sentir la fuerza elegida.
+	Q_INVOKABLE void PreviewRumble();
 		void ToggleMute();
 		void SetLoginPIN(const QString &pin);
 		void GoHome();

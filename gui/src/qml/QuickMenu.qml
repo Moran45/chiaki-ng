@@ -43,6 +43,7 @@ FocusScope {
             { id: "touchpad", icon: "qrc:/icons/hh-touchpad.svg", title: qsTr("Panel táctil") },
             { id: "mic", icon: "", title: qsTr("Micrófono") },
             { id: "volume", icon: "qrc:/icons/hh-volume.svg", title: qsTr("Volumen") },
+            { id: "rumble", icon: "qrc:/icons/hh-vibration.svg", title: qsTr("Vibración") },
             { id: "view", icon: "qrc:/icons/hh-aspect.svg", title: qsTr("Imagen") },
             { id: "quality", icon: "qrc:/icons/hh-quality.svg", title: qsTr("Calidad") },
             { id: "display", icon: "qrc:/icons/hh-display.svg", title: qsTr("Pantalla") }
@@ -53,6 +54,9 @@ FocusScope {
         a.push({ id: "disconnect", icon: "qrc:/icons/hh-power.svg", title: qsTr("Desconectar") });
         return a;
     }
+
+    // Fuerza de la vibración, en el orden de RumbleHapticsIntensity.
+    readonly property var rumbleLevels: [qsTr("Apagada"), qsTr("Muy suave"), qsTr("Suave"), qsTr("Normal"), qsTr("Fuerte"), qsTr("Máxima")]
 
     // ---------- Estado de cada mosaico ----------
     function presetIndex() {
@@ -72,6 +76,7 @@ FocusScope {
             if (!connected) return qsTr("Sin conexión");
             return Chiaki.session.muted ? qsTr("Silenciado") : qsTr("Activado");
         case "volume": return Math.round(Chiaki.settings.audioVolume / 128 * 100) + " %";
+        case "rumble": return rumbleLevels[Math.max(0, Math.min(5, Chiaki.settings.rumbleHapticsIntensity))];
         case "view":
             if (Chiaki.window.videoMode == ChiakiWindow.VideoMode.Zoom) return zoomText();
             if (Chiaki.window.videoMode == ChiakiWindow.VideoMode.Stretch) return qsTr("Estirada");
@@ -85,7 +90,7 @@ FocusScope {
         return "";
     }
     function adjustHint(id) {
-        if (id === "volume") return true;
+        if (id === "volume" || id === "rumble") return true;
         if (id === "view" && Chiaki.window.videoMode == ChiakiWindow.VideoMode.Zoom) return true;
         return false;
     }
@@ -106,6 +111,7 @@ FocusScope {
         case "touchpad": tapLater(touchpadButton); break;
         case "mic": if (connected) Chiaki.session.muted = !Chiaki.session.muted; break;
         case "volume": break;
+        case "rumble": setRumble((Chiaki.settings.rumbleHapticsIntensity + 1) % rumbleLevels.length); break;
         case "view": {
             const m = Chiaki.window.videoMode;
             Chiaki.window.videoMode = m == ChiakiWindow.VideoMode.Normal ? ChiakiWindow.VideoMode.Zoom
@@ -139,8 +145,18 @@ FocusScope {
             break;
         }
     }
+    // Guarda la fuerza, la aplica a la sesión en curso y da un pulso corto para sentirla.
+    function setRumble(level) {
+        Chiaki.settings.rumbleHapticsIntensity = level;
+        if (Chiaki.session) {
+            Chiaki.session.SetRumbleIntensity(level);
+            Chiaki.session.PreviewRumble();
+        }
+    }
     function adjust(id, up) {
-        if (id === "volume") {
+        if (id === "rumble") {
+            setRumble(Math.max(0, Math.min(rumbleLevels.length - 1, Chiaki.settings.rumbleHapticsIntensity + (up ? 1 : -1))));
+        } else if (id === "volume") {
             Chiaki.settings.audioVolume = Math.max(0, Math.min(128, Chiaki.settings.audioVolume + (up ? 8 : -8)));
         } else if (id === "view" && Chiaki.window.videoMode == ChiakiWindow.VideoMode.Zoom) {
             const v = Math.max(-1, Math.min(4, Math.round((Chiaki.window.ZoomFactor + (up ? 0.05 : -0.05)) * 100) / 100));

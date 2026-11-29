@@ -434,7 +434,8 @@ static const QMap<RumbleHapticsIntensity, QString> intensities = {
 	{ RumbleHapticsIntensity::VeryStrong, "Very Strong" }
 };
 
-static const RumbleHapticsIntensity intensity_default = RumbleHapticsIntensity::Normal;
+// Rediseño handheld: «Fuerte» por defecto; con «Normal» los motores chicos de la Ally casi no se sienten.
+static const RumbleHapticsIntensity intensity_default = RumbleHapticsIntensity::Strong;
 
 RumbleHapticsIntensity Settings::GetRumbleHapticsIntensity() const
 {

@@ -6,6 +6,7 @@
     <file>hh-mic.svg</file>
     <file>hh-mic-off.svg</file>
     <file>hh-volume.svg</file>
+    <file>hh-vibration.svg</file>
     <file>hh-aspect.svg</file>
     <file>hh-quality.svg</file>
     <file>hh-moon.svg</file>
@@ -15,6 +16,7 @@
     <file>hh-display.svg</file>
     <file>portal-core.png</file>
     <file>portal-glow.png</file>
+    <file>portal-thumb.png</file>
     <file>add-24px.svg</file>
     <file>discover-24px.svg</file>
     <file>discover-off-24px.svg</file>

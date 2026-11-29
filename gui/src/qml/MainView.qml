@@ -67,8 +67,12 @@ Pane {
         if (!h.duid) parts.push(h.manual ? (h.discovered ? qsTr("Detectada + manual") : qsTr("Manual")) : qsTr("En tu red"));
         return parts.join("   ·   ");
     }
-    function consoleIcon(h) {
-        return "image://svg/console-ps" + (h.ps5 ? "5" : "4") + (h.state === "standby" ? "#light_standby" : "#light_on");
+    // Brillo de la miniatura del fondo en la tarjeta: encendida, en reposo o sin respuesta.
+    function portalLevel(h) {
+        if (!h) return 0.3;
+        if (h.duid || h.state === "ready") return 1.0;
+        if (h.state === "standby") return 0.6;
+        return 0.3;
     }
     function consoleName(h) {
         return h.name || (h.ps5 ? "PlayStation 5" : "PlayStation 4");
@@ -411,12 +415,30 @@ Pane {
                 ColumnLayout {
                     anchors { fill: parent; margins: 22 }
                     spacing: 8
-                    Image {
+                    // Miniatura del fondo «Portal» en lugar del dibujo de la consola; late en la elegida.
+                    Rectangle {
+                        id: thumb
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        fillMode: Image.PreserveAspectFit
-                        sourceSize: Qt.size(width, height)
-                        source: consolePane.consoleIcon(tile.modelData.h)
+                        radius: 14
+                        color: "#000000"
+                        clip: true
+                        property real breath: 0
+                        SequentialAnimation on breath {
+                            running: tile.isCurrent && consolePane.visible
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 0; to: 1; duration: 2600; easing.type: Easing.InOutSine }
+                            NumberAnimation { from: 1; to: 0; duration: 2600; easing.type: Easing.InOutSine }
+                        }
+                        Image {
+                            height: parent.height * 0.92
+                            width: height * 336 / 620
+                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
+                            source: "qrc:/icons/portal-thumb.png"
+                            smooth: true
+                            mipmap: true
+                            opacity: consolePane.portalLevel(tile.modelData.h) * (0.78 + 0.22 * thumb.breath)
+                        }
                     }
                     Label {
                         Layout.fillWidth: true
