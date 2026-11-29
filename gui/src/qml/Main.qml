@@ -12,7 +12,21 @@ Item {
     readonly property bool preferSeparateStreamSettingsWindows: Chiaki.window.runtimeRendererBackend === 1 && Chiaki.session
     property bool useSeparateStreamSettingsWindows: false
     Material.theme: Material.Dark
-    Material.accent: "#00a7ff"
+    Material.accent: ui.accent
+
+    // Paleta del rediseño "handheld" (estilo consola). Todas las vistas la usan vía root.ui.
+    readonly property QtObject ui: QtObject {
+        // Nombre que se muestra en la interfaz (pendiente de que Carlos elija uno propio).
+        readonly property string appName: "chiaki"
+        readonly property color bg: "#080b14"
+        readonly property color surface: "#121829"
+        readonly property color accent: "#2f6bff"
+        readonly property color psn: "#4c8dff"
+        readonly property color ok: "#35d07f"
+        readonly property color warn: "#ffb547"
+        readonly property color text: "#f2f4fa"
+        readonly property color muted: "#97a0b8"
+    }
 
     function controllerButton(name) {
         let type = "deck";
