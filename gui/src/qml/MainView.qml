@@ -138,16 +138,20 @@ Pane {
     }
 
     // ---------- Control ----------
-    Keys.onLeftPressed: if (!menuOpen) tilesView.decrementCurrentIndex()
-    Keys.onRightPressed: if (!menuOpen) tilesView.incrementCurrentIndex()
-    Keys.onUpPressed: if (menuOpen) menuList.decrementCurrentIndex()
-    Keys.onDownPressed: if (menuOpen) menuList.incrementCurrentIndex()
-    Keys.onReturnPressed: menuOpen ? runMenuItem(menuItems[menuList.currentIndex]) : play()
-    Keys.onYesPressed: if (!menuOpen) wakeUp()
-    Keys.onNoPressed: if (!menuOpen) removeHost()
-    Keys.onMenuPressed: menuOpen ? closeMenu() : openMenu()
-    Keys.onEscapePressed: menuOpen ? closeMenu() : askQuit()
+    Keys.onLeftPressed: if (!bootGuard() && !menuOpen) tilesView.decrementCurrentIndex()
+    Keys.onRightPressed: if (!bootGuard() && !menuOpen) tilesView.incrementCurrentIndex()
+    Keys.onUpPressed: if (!bootGuard() && menuOpen) menuList.decrementCurrentIndex()
+    Keys.onDownPressed: if (!bootGuard() && menuOpen) menuList.incrementCurrentIndex()
+    Keys.onReturnPressed: if (!bootGuard()) menuOpen ? runMenuItem(menuItems[menuList.currentIndex]) : play()
+    Keys.onYesPressed: if (!bootGuard() && !menuOpen) wakeUp()
+    Keys.onNoPressed: if (!bootGuard() && !menuOpen) removeHost()
+    Keys.onMenuPressed: if (!bootGuard()) menuOpen ? closeMenu() : openMenu()
+    Keys.onEscapePressed: if (!bootGuard()) menuOpen ? closeMenu() : askQuit()
     Keys.onPressed: (event) => {
+        if (bootGuard()) {
+            event.accepted = true;
+            return;
+        }
         if (event.modifiers || menuOpen)
             return;
         switch (event.key) {
@@ -170,12 +174,43 @@ Pane {
         }
     }
 
-    // Fondo ambiental (AmbientBackground.qml): persiste en el inicio hasta que te conectas.
-    AmbientBackground { anchors.fill: parent }
+    // Fondo «Portal» (AmbientBackground.qml): la primera vez corre el arranque y luego queda el
+    // pulso, que persiste en el inicio hasta que te conectas. La interfaz aparece al terminar.
+    AmbientBackground {
+        id: ambient
+        anchors.fill: parent
+        boot: !root.bootDone
+        bootTitle: root.ui.appShortName
+        bootSubtitle: root.ui.appProduct
+        onBootFinished: root.bootDone = true
+    }
+    property real uiReveal: root.bootDone ? 1 : 0
+    Timer { // seguro: la interfaz nunca se queda oculta
+        interval: 9000
+        running: !root.bootDone
+        onTriggered: root.bootDone = true
+    }
+    Behavior on uiReveal { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
+    // Durante el arranque cualquier botón o toque lo salta.
+    function bootGuard() {
+        if (root.bootDone)
+            return false;
+        ambient.skipBoot();
+        root.bootDone = true;
+        return true;
+    }
+    MouseArea {
+        anchors.fill: parent
+        z: 1000
+        enabled: !root.bootDone
+        visible: enabled
+        onPressed: consolePane.bootGuard()
+    }
 
     // ---------- Barra superior ----------
     RowLayout {
         id: topBar
+        opacity: consolePane.uiReveal
         anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 28; leftMargin: 56; rightMargin: 56 }
         height: 48
         spacing: 24
@@ -251,21 +286,12 @@ Pane {
     // ---------- Héroe ----------
     Item {
         id: hero
+        opacity: consolePane.uiReveal
         anchors { top: topBar.bottom; left: parent.left; right: parent.right; bottom: tilesView.top; leftMargin: 80; rightMargin: 80 }
 
-        Image {
-            id: heroImage
-            visible: consolePane.hasConsoles
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 40 }
-            height: parent.height * 0.9
-            width: height
-            fillMode: Image.PreserveAspectFit
-            source: consolePane.currentHost ? consolePane.consoleIcon(consolePane.currentHost) : ""
-            sourceSize: Qt.size(width, height)
-        }
-
+        // A la derecha no hay imagen de la consola: ahí están las líneas del fondo «Portal».
         ColumnLayout {
-            anchors { left: parent.left; verticalCenter: parent.verticalCenter; right: heroImage.visible ? heroImage.left : parent.right; rightMargin: 40 }
+            anchors { left: parent.left; verticalCenter: parent.verticalCenter; right: parent.right; rightMargin: parent.width * 0.38 }
             spacing: 14
 
             Rectangle { // chip de estado
@@ -349,6 +375,7 @@ Pane {
     // ---------- Carrusel: solo tus consolas ----------
     ListView {
         id: tilesView
+        opacity: consolePane.uiReveal
         anchors { left: parent.left; right: parent.right; bottom: hintBar.top; bottomMargin: 30 }
         height: consolePane.hasConsoles ? 230 : 0
         visible: consolePane.hasConsoles
@@ -430,9 +457,19 @@ Pane {
     // ---------- Barra de botones del control ----------
     Rectangle {
         id: hintBar
+        opacity: consolePane.uiReveal
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: 76
-        color: Qt.rgba(0, 0, 0, 0.55)
+        // Opaca: las líneas del fondo se apoyan en ella como en un piso, con un degradado.
+        color: "#000000"
+        Rectangle {
+            anchors { left: parent.left; right: parent.right; bottom: parent.top }
+            height: 30
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 1.0; color: "#000000" }
+            }
+        }
         Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Qt.rgba(1, 1, 1, 0.08) }
 
         component Hint: Row {
@@ -583,6 +620,7 @@ Pane {
     Label {
         anchors { right: parent.right; bottom: hintBar.top; rightMargin: 24; bottomMargin: 8 }
         text: "v" + Qt.application.version
+        opacity: consolePane.uiReveal
         color: Qt.rgba(1, 1, 1, 0.22)
         font.pixelSize: 15
     }

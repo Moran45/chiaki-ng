@@ -19,6 +19,9 @@ Item {
     Material.foreground: ui.text
 
     // Paleta del rediseño "handheld" (estilo consola). Todas las vistas la usan vía root.ui.
+    // El arranque (AmbientBackground) corre solo la primera vez que aparece el inicio.
+    property bool bootDone: false
+
     readonly property QtObject ui: QtObject {
         // Nombre que se muestra en la interfaz. Los ajustes internos siguen bajo «Chiaki»
         // (QSettings) para conservar las consolas registradas y la sesión de PSN.
@@ -270,6 +273,8 @@ Item {
     }
 
     Component.onCompleted: {
+        if (Chiaki.session || Chiaki.autoConnect)
+            root.bootDone = true;
         if (Chiaki.session)
             stack.replace(stack.get(0), streamViewComponent, {}, StackView.Immediate);
         else if (Chiaki.autoConnect)
@@ -585,6 +590,7 @@ Item {
         }
 
         function onWakeupStartInitiated() {
+            root.bootDone = true;
             stack.replace(stack.get(0), autoConnectViewComponent, {}, StackView.Immediate);
         }
     }
