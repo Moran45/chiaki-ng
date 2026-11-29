@@ -37,6 +37,11 @@
 #define PS5_TOUCHPAD_MAX_X 1919.0f
 #define PS5_TOUCHPAD_MAX_Y 1079.0f
 #define SESSION_RETRY_SECONDS 20
+// Rediseño handheld: pausa entre reintentos. Antes era SESSION_RETRY_SECONDS / 3 usado como milisegundos
+// (6 ms): unos 30 intentos por segundo contra la PS5 mientras seguía ocupada.
+#define SESSION_RETRY_DELAY_MS 1000
+// Si la PS5 rechaza el login solo se reintenta unos segundos, por si apenas está despertando.
+#define LOGIN_REFUSED_RETRY_MS 6000
 #define HAPTIC_RUMBLE_MIN_STRENGTH 100
 
 #define MICROPHONE_SAMPLES 480
@@ -2500,19 +2505,30 @@ void StreamSession::Event(ChiakiEvent *event)
 	{
 		case CHIAKI_EVENT_CONNECTED:
 			connect_timer.invalidate();
+			login_refused_seen = false;
 			connected = true;
 			emit ConnectedChanged();
 			break;
 		case CHIAKI_EVENT_QUIT:
-			if(!connected && !holepunch_session && chiaki_quit_reason_is_error(event->quit.reason) && connect_timer.elapsed() < SESSION_RETRY_SECONDS * 1000)
+		{
+			ChiakiQuitReason reason = event->quit.reason;
+			if(reason == CHIAKI_QUIT_REASON_CTRL_LOGIN_REFUSED)
+				login_refused_seen = true;
+			const qint64 retry_window_ms = login_refused_seen ? LOGIN_REFUSED_RETRY_MS : SESSION_RETRY_SECONDS * 1000;
+			if(!connected && !holepunch_session && chiaki_quit_reason_is_error(reason) && connect_timer.elapsed() < retry_window_ms)
 			{
-				QTimer::singleShot(SESSION_RETRY_SECONDS / 3, this, &StreamSession::Start);
+				CHIAKI_LOGI(GetChiakiLog(), "Reintentando la conexión en %d ms (%s)", SESSION_RETRY_DELAY_MS, chiaki_quit_reason_string(reason));
+				QTimer::singleShot(SESSION_RETRY_DELAY_MS, this, &StreamSession::Start);
 				return;
 			}
+			// Tras un rechazo, la PS5 suele contestar «en uso» unos segundos: el aviso útil es el rechazo.
+			if(login_refused_seen && !connected && reason == CHIAKI_QUIT_REASON_SESSION_REQUEST_RP_IN_USE)
+				reason = CHIAKI_QUIT_REASON_CTRL_LOGIN_REFUSED;
 			connected = false;
 			emit ConnectedChanged();
-			emit SessionQuit(event->quit.reason, event->quit.reason_str ? QString::fromUtf8(event->quit.reason_str) : QString());
+			emit SessionQuit(reason, event->quit.reason_str ? QString::fromUtf8(event->quit.reason_str) : QString());
 			break;
+		}
 		case CHIAKI_EVENT_REGIST:
 			emit AutoRegistSucceeded(event->host);
 			break;

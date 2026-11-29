@@ -464,7 +464,8 @@ static const ChiakiVideoResolutionPreset resolution_default_ps5_local = CHIAKI_V
 //    no el plan de internet de la casa.
 // Todo se puede cambiar en Ajustes; estos son solo los valores iniciales.
 static const ChiakiVideoResolutionPreset resolution_default_ps5_remote = CHIAKI_VIDEO_RESOLUTION_PRESET_1080p;
-static const unsigned int bitrate_default_ps5_local = 20000;
+// Rediseño handheld: 40 Mbps en LAN (PS5 por cable, Ally con Wi-Fi 6); antes 20 Mbps.
+static const unsigned int bitrate_default_ps5_local = 40000;
 static const unsigned int bitrate_default_ps5_remote = 12000;
 
 ChiakiVideoResolutionPreset Settings::GetResolutionLocalPS4() const
@@ -697,7 +698,8 @@ static const QMap<PlaceboPreset, QString> placebo_preset_values = {
 
 // Rediseño handheld: en una pantalla 1080p con stream 1080p no hay escalado que aprovechar;
 // el preset rápido evita filtros y debanding por cuadro (menos tiempo de GPU y batería).
-static const PlaceboPreset placebo_preset_default = PlaceboPreset::Fast;
+// Rediseño handheld: «Alta calidad» (deband y dither); la GPU de la Ally va sobrada a 1080p.
+static const PlaceboPreset placebo_preset_default = PlaceboPreset::HighQuality;
 
 PlaceboPreset Settings::GetPlaceboPreset() const
 {

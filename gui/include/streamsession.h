@@ -238,6 +238,8 @@ class StreamSession : public QObject
 		size_t audio_out_catchup_dropped = 0;
 		qint64 audio_out_catchup_logged_ms = 0;
 		bool logged_first_haptic = false;
+		// La PS5 rechazó el login en este intento de conexión (se reintenta poco y se avisa claro).
+		bool login_refused_seen = false;
 		// Factor de la fuerza elegida en la app (0 = apagada, 1 = normal).
 		static float RumbleGain(RumbleHapticsIntensity intensity);
 		uint16_t dpad_touch_increment;

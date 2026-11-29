@@ -137,6 +137,8 @@ public:
 
     void fullscreenTime();
     void normalTime();
+    // Rediseño handheld: en Windows (la ROG Ally) la app vive en pantalla completa, como en gamescope.
+    static bool consoleFullscreen();
 
     bool isStreamWindowAdjustable() { return is_stream_window_adjustable; }
     void setStreamWindowAdjustable(bool adjustable) { is_stream_window_adjustable = adjustable; }

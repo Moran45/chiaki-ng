@@ -868,7 +868,7 @@ Item {
 
     Timer {
         id: closeTimer
-        interval: 2000
+        interval: errorTextLabel.text.length > 120 ? 15000 : 2000
         onTriggered: root.showMainView()
     }
 

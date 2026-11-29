@@ -2913,7 +2913,7 @@ void QmlMainWindow::show()
     auto screen_size = QGuiApplication::primaryScreen()->availableSize();
     resize(screen_size);
 
-    if (qEnvironmentVariable("XDG_CURRENT_DESKTOP") == "gamescope")
+    if (consoleFullscreen())
         fullscreenTime();
     else
     {
@@ -5264,7 +5264,9 @@ renderer_backend_ready:
             quick_need_render.storeRelaxed(1);
             setStreamMaxFPS(60);
             setStreamWindowAdjustable(false);
-            if(qEnvironmentVariable("XDG_CURRENT_DESKTOP") != "gamescope")
+            if(consoleFullscreen())
+                fullscreenTime();
+            else
             {
                 if(!this->settings->GetGeometry().isEmpty())
                 {
@@ -5366,6 +5368,19 @@ void QmlMainWindow::drainRenderThread()
 
     // Wait for queued render work to finish before tearing down libplacebo stuff which can cause crash on closing stream
     QMetaObject::invokeMethod(quick_render, []() {}, Qt::BlockingQueuedConnection);
+}
+
+// ATENEA_WINDOWED=1 deja la app en ventana en Windows; ATENEA_FULLSCREEN=1 fuerza la pantalla completa
+// en otros sistemas (pruebas).
+bool QmlMainWindow::consoleFullscreen()
+{
+    if (qEnvironmentVariable("XDG_CURRENT_DESKTOP") == "gamescope")
+        return true;
+#ifdef Q_OS_WINDOWS
+    return !qEnvironmentVariableIsSet("ATENEA_WINDOWED");
+#else
+    return qEnvironmentVariableIsSet("ATENEA_FULLSCREEN");
+#endif
 }
 
 void QmlMainWindow::normalTime()
