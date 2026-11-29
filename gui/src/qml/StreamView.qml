@@ -208,7 +208,7 @@ Item {
                     if (Chiaki.settings.audioVideoDisabled == 0x01)
                         t.push(qsTr("Audio desactivado en ajustes"));
                     t.push(qsTr("Botón PS: View + Menu, o el botón PS de la pantalla"));
-                    t.push(qsTr("Menú de %1: %2").arg(root.ui.appName).arg(Chiaki.controllers.length ? Chiaki.settings.stringForStreamMenuShortcut() : "Ctrl+O"));
+                    t.push(qsTr("Menú de %1: %2").arg(root.ui.appShortName).arg(Chiaki.controllers.length ? Chiaki.settings.stringForStreamMenuShortcut() : "Ctrl+O"));
                     if (Chiaki.settings.dpadTouchEnabled)
                         t.push(qsTr("Cruceta como panel táctil: %1").arg(Chiaki.settings.stringForDpadShortcut()));
                     return t.join("\n");

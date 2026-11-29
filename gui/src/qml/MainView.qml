@@ -85,6 +85,12 @@ Pane {
         else Chiaki.connectToHost(current.idx);
     }
     function canWake(h) { return h && h.registered && !h.duid && !h.discovered; }
+    // Lo que hace A ahora mismo; lo comparten el botón grande y la barra de ayuda
+    function primaryLabel() {
+        const h = currentHost;
+        if (h) return h.registered || h.duid ? qsTr("Jugar") : qsTr("Registrar");
+        return Chiaki.discoveryEnabled ? qsTr("Agregar por IP") : qsTr("Activar búsqueda");
+    }
     function canRemove(h) { return h && (h.manual || (h.discovered && !h.registered)); }
     function wakeUp() {
         if (canWake(currentHost)) Chiaki.wakeUpHost(current.idx);
@@ -174,12 +180,23 @@ Pane {
         height: 48
         spacing: 24
 
-        Label {
-            text: root.ui.appName
-            font.pixelSize: 30
-            font.weight: Font.DemiBold
-            font.letterSpacing: 1
-            color: root.ui.text
+        // Marca: «ATENEA» marcado y «: Portal» más ligero
+        Row {
+            Layout.alignment: Qt.AlignVCenter
+            Label {
+                text: root.ui.appShortName
+                font.pixelSize: 30
+                font.weight: Font.Bold
+                font.letterSpacing: 3
+                color: root.ui.text
+            }
+            Label {
+                text: ": " + root.ui.appProduct
+                font.pixelSize: 30
+                font.weight: Font.Light
+                font.letterSpacing: 1
+                color: root.ui.muted
+            }
         }
         Item { Layout.fillWidth: true }
         Row {
@@ -318,11 +335,7 @@ Pane {
                     }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: {
-                            const h = consolePane.currentHost;
-                            if (h) return h.registered || h.duid ? qsTr("Jugar") : qsTr("Registrar");
-                            return Chiaki.discoveryEnabled ? qsTr("Agregar por IP") : qsTr("Activar búsqueda");
-                        }
+                        text: consolePane.primaryLabel()
                         color: "white"
                         font.pixelSize: 28
                         font.weight: Font.DemiBold
@@ -462,7 +475,7 @@ Pane {
             anchors { right: parent.right; rightMargin: 56; verticalCenter: parent.verticalCenter }
             spacing: 40
             visible: !consolePane.menuOpen
-            Hint { glyph: "cross"; label: consolePane.currentHost ? qsTr("Jugar") : qsTr("Elegir") }
+            Hint { glyph: "cross"; label: consolePane.primaryLabel() }
             Hint { glyph: "pyramid"; label: qsTr("Despertar"); visible: consolePane.canWake(consolePane.currentHost) }
             Hint { glyph: "box"; label: consolePane.currentHost && consolePane.currentHost.manual ? qsTr("Eliminar") : qsTr("Ocultar"); visible: consolePane.canRemove(consolePane.currentHost) }
             Hint { icon: "qrc:/icons/l1.svg"; label: qsTr("PIN"); visible: !!(consolePane.currentHost && consolePane.currentHost.registered) }

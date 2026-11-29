@@ -20,8 +20,11 @@ Item {
 
     // Paleta del rediseño "handheld" (estilo consola). Todas las vistas la usan vía root.ui.
     readonly property QtObject ui: QtObject {
-        // Nombre que se muestra en la interfaz (pendiente de que Carlos elija uno propio).
-        readonly property string appName: "chiaki"
+        // Nombre que se muestra en la interfaz. Los ajustes internos siguen bajo «Chiaki»
+        // (QSettings) para conservar las consolas registradas y la sesión de PSN.
+        readonly property string appShortName: "ATENEA"
+        readonly property string appProduct: "Portal"
+        readonly property string appName: appShortName + ": " + appProduct
         readonly property color bg: "#080b14"
         readonly property color surface: "#121829"
         readonly property color accent: "#2f6bff"
