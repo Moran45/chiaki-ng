@@ -13,6 +13,11 @@ Rectangle {
     property list<Item> restoreFocusItems
     color: "black"
 
+    // Rediseño handheld: mismo fondo ambiental que el inicio mientras se conecta.
+    AmbientBackground {
+        anchors.fill: parent
+    }
+
     StackView.onActivated: infoLabel.visible = false
 
     function stop() {
