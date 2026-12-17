@@ -615,6 +615,9 @@ static void *ctrl_thread_func(void *user)
 					case 0xC0:
 						CHIAKI_LOGI(ctrl->session->log, "Received rudp finish message, stopping ctrl.");
 						ctrl_failed(ctrl, CHIAKI_QUIT_REASON_CTRL_UNKNOWN);
+						// Rediseño handheld: la consola terminó la sesión. Sin esto el stream seguía abierto sin
+						// recibir nada y la imagen se quedaba congelada hasta salir a mano.
+						chiaki_stream_connection_remote_finished(&ctrl->session->stream_connection);
 						break;
 					default:
 						CHIAKI_LOGI(ctrl->session->log, "Received message of unknown type: 0x%04x", message.type);

@@ -330,6 +330,8 @@ private:
     bool controller_mapping_in_progress = false;
     bool enable_analog_stick_mapping = false;
     bool resume_session = false;
+    // Rediseño handheld: reconexiones automáticas recientes porque la PS5 terminó la sesión (ms epoch).
+    QList<qint64> remote_finished_reconnects;
     bool settings_allocd = false;
     HostMAC auto_connect_mac = {};
     QString auto_connect_nickname = "";

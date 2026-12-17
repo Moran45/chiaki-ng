@@ -76,6 +76,8 @@ typedef struct chiaki_stream_connection_t
 	bool should_stop;
 	bool remote_disconnected;
 	char *remote_disconnect_reason;
+	// Rediseño handheld: la desconexión vino del Ctrl (mensaje de fin de la consola), no de Takion.
+	bool remote_finished_by_ctrl;
 
 	double measured_bitrate;
 } ChiakiStreamConnection;
@@ -93,6 +95,13 @@ CHIAKI_EXPORT ChiakiErrorCode stream_connection_send_toggle_mute_direct_message(
  * To be called from a thread other than the one chiaki_stream_connection_run() is running on to stop stream_connection
  */
 CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_stop(ChiakiStreamConnection *stream_connection);
+
+/**
+ * Rediseño handheld: the console ended the session over Ctrl (rudp finish). Ends a running
+ * stream_connection as a remote disconnect; without this the stream stayed up with no data
+ * and the picture froze until the user quit.
+ */
+CHIAKI_EXPORT void chiaki_stream_connection_remote_finished(ChiakiStreamConnection *stream_connection);
 
 CHIAKI_EXPORT ChiakiErrorCode stream_connection_send_corrupt_frame(ChiakiStreamConnection *stream_connection, ChiakiSeqNum16 start, ChiakiSeqNum16 end);
 CHIAKI_EXPORT ChiakiErrorCode stream_connection_send_idr_request(ChiakiStreamConnection *stream_connection);
