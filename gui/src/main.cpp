@@ -20,6 +20,7 @@ int main(int argc, char *argv[]) { return real_main(argc, argv); }
 #include <discoverymanager.h>
 #include <qmlmainwindow.h>
 #include <QApplication>
+#include <QTranslator>
 #include <QtTypes>
 
 #ifdef CHIAKI_ENABLE_CLI
@@ -76,7 +77,7 @@ int real_main(int argc, char *argv[])
 	QGuiApplication::setOrganizationName("Chiaki");
 	QGuiApplication::setApplicationName("Chiaki");
 	QGuiApplication::setApplicationVersion(CHIAKI_VERSION);
-	QGuiApplication::setApplicationDisplayName("chiaki-ng");
+	QGuiApplication::setApplicationDisplayName("ATENEA: Portal");
 #if defined(Q_OS_MACOS)
 	// Use a plain CAMetalLayer for Vulkan windows. Qt's own layer presents in step with each
 	// live resize, but our swapchain presents from the render thread, so every resize step
@@ -143,6 +144,12 @@ int real_main(int argc, char *argv[])
 #endif
 	QApplication app(argc, argv);
 
+	// Rediseño handheld: interfaz en español (las pantallas nuevas ya están escritas en español;
+	// esto traduce Ajustes y los diálogos que vienen de upstream). CHIAKI_LANG=en la deja en inglés.
+	QTranslator translator;
+	if(qEnvironmentVariable("CHIAKI_LANG") != QStringLiteral("en") && translator.load(QStringLiteral(":/i18n/chiaki_es.qm")))
+		app.installTranslator(&translator);
+
 #ifdef Q_OS_MACOS
 	QGuiApplication::setWindowIcon(QIcon(":/icons/chiaking_macos.svg"));
 #else
@@ -204,7 +211,7 @@ int real_main(int argc, char *argv[])
 		settings.SetCurrentProfile(parser.value(profile_option));
 	Settings alt_settings(parser.isSet(profile_option) ? "" : settings.GetCurrentProfile());
 	if(!settings.GetCurrentProfile().isEmpty())
-		QGuiApplication::setApplicationDisplayName(QString("chiaki-ng:%1").arg(settings.GetCurrentProfile()));
+		QGuiApplication::setApplicationDisplayName(QString("ATENEA: Portal (%1)").arg(settings.GetCurrentProfile()));
 	bool use_alt_settings = false;
 	if(!parser.isSet(profile_option))
 		use_alt_settings = true;

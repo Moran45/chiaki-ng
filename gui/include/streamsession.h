@@ -28,6 +28,7 @@
 #endif
 
 #include "exception.h"
+#include "psbuttonemulator.h"
 #include "sessionlog.h"
 #include "controllermanager.h"
 #include "settings.h"
@@ -224,6 +225,23 @@ class StreamSession : public QObject
 		QMap<int, uint8_t> touch_tracker;
 		int8_t mouse_touch_id;
 		ChiakiControllerState dpad_touch_state;
+		// Rediseño handheld: botones "virtuales" que manda la interfaz (mini-overlay PS / panel táctil)
+		// y emulación del botón PS con View+Menu para controles sin botón Guide (ROG Ally).
+		uint32_t virtual_buttons = 0;
+		PsButtonEmulator ps_emulator;
+		QElapsedTimer ps_emulator_clock;
+		QTimer *ps_emulator_timer = nullptr;
+		void ApplyHandheldButtons(ChiakiControllerState *state);
+		// Vibración: se anota la primera de cada tipo para saber si la PS5 la está mandando.
+		bool logged_first_rumble = false;
+		// Audio: lo descartado para no acumular retraso (se reporta en el registro cada 10 s).
+		size_t audio_out_catchup_dropped = 0;
+		qint64 audio_out_catchup_logged_ms = 0;
+		bool logged_first_haptic = false;
+		// La PS5 rechazó el login en este intento de conexión (se reintenta poco y se avisa claro).
+		bool login_refused_seen = false;
+		// Factor de la fuerza elegida en la app (0 = apagada, 1 = normal).
+		static float RumbleGain(RumbleHapticsIntensity intensity);
 		uint16_t dpad_touch_increment;
 		float trigger_override;
 		float haptic_override;
@@ -343,6 +361,12 @@ class StreamSession : public QObject
 		void Stop();
 		void GoToBed();
 	Q_INVOKABLE bool RequestIDR();
+	// Presiona o suelta un botón del control desde la interfaz (valor de ChiakiControllerButton).
+	Q_INVOKABLE void SetVirtualButton(int button, bool pressed);
+	// Fuerza de la vibración durante la sesión (valor de RumbleHapticsIntensity; 0 = apagada).
+	Q_INVOKABLE void SetRumbleIntensity(int intensity);
+	// Pulso corto para sentir la fuerza elegida.
+	Q_INVOKABLE void PreviewRumble();
 		void ToggleMute();
 		void SetLoginPIN(const QString &pin);
 		void GoHome();

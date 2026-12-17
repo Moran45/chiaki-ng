@@ -11,6 +11,7 @@
 #include <chiaki/time.h>
 #include "../../lib/src/utils.h"
 
+#include <QDateTime>
 #include <QKeyEvent>
 #include <QMutexLocker>
 #include <QtMath>
@@ -36,6 +37,11 @@
 #define PS5_TOUCHPAD_MAX_X 1919.0f
 #define PS5_TOUCHPAD_MAX_Y 1079.0f
 #define SESSION_RETRY_SECONDS 20
+// Rediseño handheld: pausa entre reintentos. Antes era SESSION_RETRY_SECONDS / 3 usado como milisegundos
+// (6 ms): unos 30 intentos por segundo contra la PS5 mientras seguía ocupada.
+#define SESSION_RETRY_DELAY_MS 1000
+// Si la PS5 rechaza el login solo se reintenta unos segundos, por si apenas está despertando.
+#define LOGIN_REFUSED_RETRY_MS 6000
 #define HAPTIC_RUMBLE_MIN_STRENGTH 100
 
 #define MICROPHONE_SAMPLES 480
@@ -520,6 +526,10 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	chiaki_controller_state_set_idle(&dpad_touch_state);
 	dpad_touch_value = QPair<uint16_t, uint16_t>(0,0);
 	dpad_touch_increment = connect_info.dpad_touch_increment;
+	ps_emulator_clock.start();
+	ps_emulator_timer = new QTimer(this);
+	ps_emulator_timer->setSingleShot(true);
+	connect(ps_emulator_timer, &QTimer::timeout, this, &StreamSession::SendFeedbackState);
 	dpad_touch_timer = new QTimer(this);
 	connect(dpad_touch_timer, &QTimer::timeout, this, &StreamSession::DpadSendFeedbackState);
 	dpad_touch_timer->setInterval(DPAD_TOUCH_UPDATE_INTERVAL_MS);
@@ -896,6 +906,83 @@ void StreamSession::SetLoginPIN(const QString &pin)
 void StreamSession::GoHome()
 {
 	chiaki_session_go_home(&session);
+}
+
+float StreamSession::RumbleGain(RumbleHapticsIntensity intensity)
+{
+	switch(intensity)
+	{
+		case RumbleHapticsIntensity::Off: return 0.0f;
+		case RumbleHapticsIntensity::VeryWeak: return 0.25f;
+		case RumbleHapticsIntensity::Weak: return 0.5f;
+		case RumbleHapticsIntensity::Normal: return 1.0f;
+		case RumbleHapticsIntensity::Strong: return 1.6f;
+		case RumbleHapticsIntensity::VeryStrong: return 2.5f;
+	}
+	return 1.0f;
+}
+
+void StreamSession::SetRumbleIntensity(int intensity)
+{
+	if(intensity < static_cast<int>(RumbleHapticsIntensity::Off) || intensity > static_cast<int>(RumbleHapticsIntensity::VeryStrong))
+		return;
+	rumble_haptics_intensity = static_cast<RumbleHapticsIntensity>(intensity);
+	CHIAKI_LOGI(log.GetChiakiLog(), "Vibración: fuerza cambiada a %d desde la app", intensity);
+	if(rumble_haptics_intensity == RumbleHapticsIntensity::Off)
+	{
+		for(auto controller : controllers)
+			controller->SetRumble(0, 0);
+	}
+}
+
+void StreamSession::PreviewRumble()
+{
+	const float gain = RumbleGain(rumble_haptics_intensity);
+	if(gain <= 0.0f)
+		return;
+	const uint16_t strength = static_cast<uint16_t>(qMin(65535.0f, 22000.0f * gain));
+	for(auto controller : controllers)
+		controller->SetHapticRumble(strength, strength);
+	QTimer::singleShot(220, this, [this]() {
+		for(auto controller : controllers)
+			controller->SetHapticRumble(0, 0);
+	});
+}
+
+void StreamSession::SetVirtualButton(int button, bool pressed)
+{
+	const uint32_t mask = static_cast<uint32_t>(button);
+	if(pressed)
+		virtual_buttons |= mask;
+	else
+		virtual_buttons &= ~mask;
+	SendFeedbackState();
+}
+
+void StreamSession::ApplyHandheldButtons(ChiakiControllerState *state)
+{
+	if(input_block)
+	{
+		ps_emulator.Reset();
+		return;
+	}
+	// Solo se emula el botón PS si ningún control conectado lo tiene (DualSense/DualShock sí lo tienen).
+	bool has_ps_button = false;
+	for(auto controller : controllers)
+	{
+		if(controller->IsPS())
+		{
+			has_ps_button = true;
+			break;
+		}
+	}
+	ps_emulator.enabled = !has_ps_button;
+	const int64_t now = ps_emulator_clock.elapsed();
+	state->buttons = ps_emulator.Apply(state->buttons, now);
+	const int64_t wait = ps_emulator.NextDeadline(now);
+	if(wait >= 0)
+		ps_emulator_timer->start(static_cast<int>(std::max<int64_t>(wait, 1)));
+	state->buttons |= virtual_buttons;
 }
 
 void StreamSession::HandleMousePressEvent(QMouseEvent *event)
@@ -1316,6 +1403,7 @@ void StreamSession::DpadSendFeedbackState()
 		if(dpad_touch_id >= 0 && !dpad_touch_stop_timer->isActive())
 			dpad_touch_stop_timer->start(NEW_DPAD_TOUCH_INTERVAL_MS);
 	}
+	ApplyHandheldButtons(&state);
 	chiaki_controller_state_or(&state, &state, &dpad_touch_state);
 	chiaki_session_set_controller_state(&session, &state);
 }
@@ -1372,6 +1460,7 @@ void StreamSession::SendFeedbackState()
 		if(dpad_touch_id >= 0 && !dpad_touch_stop_timer->isActive())
 			dpad_touch_stop_timer->start(NEW_DPAD_TOUCH_INTERVAL_MS);
 	}
+	ApplyHandheldButtons(&state);
 	chiaki_controller_state_or(&state, &state, &dpad_touch_state);
 	chiaki_session_set_controller_state(&session, &state);
 }
@@ -2058,6 +2147,10 @@ void StreamSession::QueueAudioOutData(const QByteArray &audio_data)
 void StreamSession::DrainAudioOutRingBuffer()
 {
 	const size_t target_queue_size = audio_buffer_size * 2;
+	// Rediseño handheld: con la cola de SDL llena, la reserva solo guarda medio búfer (25 ms con el
+	// valor por defecto). Antes podía juntar hasta 8 búferes (400 ms) tras cada ráfaga de pérdida del
+	// Wi-Fi y ese retraso de audio se quedaba el resto de la sesión.
+	const size_t max_ring_backlog = audio_buffer_size / 2;
 
 	while(audio_out)
 	{
@@ -2073,7 +2166,28 @@ void StreamSession::DrainAudioOutRingBuffer()
 		}
 
 		if(SDL_GetQueuedAudioSize(audio_out) >= target_queue_size)
+		{
+			QMutexLocker locker(&audio_out_ring_mutex);
+			size_t capacity = (size_t)audio_out_ring_buf.size();
+			if(capacity > 0 && audio_out_ring_fill > max_ring_backlog)
+			{
+				size_t drop = audio_out_ring_fill - max_ring_backlog;
+				if(audio_out_sample_size > 0)
+					drop -= drop % audio_out_sample_size;
+				audio_out_ring_read_pos = (audio_out_ring_read_pos + drop) % capacity;
+				audio_out_ring_fill -= drop;
+				audio_out_catchup_dropped += drop;
+				const qint64 now = QDateTime::currentMSecsSinceEpoch();
+				if(now - audio_out_catchup_logged_ms > 10000 && audio_out_sample_size > 0)
+				{
+					CHIAKI_LOGI(log.GetChiakiLog(), "Audio: se descartaron %llu ms atrasados para no acumular retraso",
+						(unsigned long long)(audio_out_catchup_dropped / audio_out_sample_size * 1000 / 48000));
+					audio_out_catchup_logged_ms = now;
+					audio_out_catchup_dropped = 0;
+				}
+			}
 			break;
+		}
 
 		QByteArray audio_chunk;
 		{
@@ -2306,6 +2420,11 @@ void StreamSession::PushHapticsFrame(uint8_t *buf, size_t buf_size)
 		left = ((left > 0 && left < (1 << 9)) ? (1 << 9) : left);
 		right = ((right > 0 && right < (1 << 9)) ? (1 << 9) : right);
 		uint16_t strength = (left > right) ? left : right;
+		if(!logged_first_haptic)
+		{
+			logged_first_haptic = true;
+			CHIAKI_LOGI(log.GetChiakiLog(), "Vibración: primer háptico de la PS5 convertido a vibración (fuerza %u de 65535)", (unsigned)strength);
+		}
 		bool send_rumble_haptics = false;
 		for(auto controller : controllers)
 		{
@@ -2386,19 +2505,30 @@ void StreamSession::Event(ChiakiEvent *event)
 	{
 		case CHIAKI_EVENT_CONNECTED:
 			connect_timer.invalidate();
+			login_refused_seen = false;
 			connected = true;
 			emit ConnectedChanged();
 			break;
 		case CHIAKI_EVENT_QUIT:
-			if(!connected && !holepunch_session && chiaki_quit_reason_is_error(event->quit.reason) && connect_timer.elapsed() < SESSION_RETRY_SECONDS * 1000)
+		{
+			ChiakiQuitReason reason = event->quit.reason;
+			if(reason == CHIAKI_QUIT_REASON_CTRL_LOGIN_REFUSED)
+				login_refused_seen = true;
+			const qint64 retry_window_ms = login_refused_seen ? LOGIN_REFUSED_RETRY_MS : SESSION_RETRY_SECONDS * 1000;
+			if(!connected && !holepunch_session && chiaki_quit_reason_is_error(reason) && connect_timer.elapsed() < retry_window_ms)
 			{
-				QTimer::singleShot(SESSION_RETRY_SECONDS / 3, this, &StreamSession::Start);
+				CHIAKI_LOGI(GetChiakiLog(), "Reintentando la conexión en %d ms (%s)", SESSION_RETRY_DELAY_MS, chiaki_quit_reason_string(reason));
+				QTimer::singleShot(SESSION_RETRY_DELAY_MS, this, &StreamSession::Start);
 				return;
 			}
+			// Tras un rechazo, la PS5 suele contestar «en uso» unos segundos: el aviso útil es el rechazo.
+			if(login_refused_seen && !connected && reason == CHIAKI_QUIT_REASON_SESSION_REQUEST_RP_IN_USE)
+				reason = CHIAKI_QUIT_REASON_CTRL_LOGIN_REFUSED;
 			connected = false;
 			emit ConnectedChanged();
-			emit SessionQuit(event->quit.reason, event->quit.reason_str ? QString::fromUtf8(event->quit.reason_str) : QString());
+			emit SessionQuit(reason, event->quit.reason_str ? QString::fromUtf8(event->quit.reason_str) : QString());
 			break;
+		}
 		case CHIAKI_EVENT_REGIST:
 			emit AutoRegistSucceeded(event->host);
 			break;
@@ -2416,8 +2546,17 @@ void StreamSession::Event(ChiakiEvent *event)
 				return;
 			uint8_t left = event->rumble.left;
 			uint8_t right = event->rumble.right;
-			uint8_t left_adj = left * rumble_multiplier;
-			uint8_t right_adj = right * rumble_multiplier;
+			// Rediseño handheld: la fuerza elegida en la app también escala la vibración clásica
+			// (juegos de PS4) en controles que no son DualSense; los motores de la Ally son chicos.
+			const float gain = rumble_multiplier * RumbleGain(rumble_haptics_intensity);
+			uint8_t left_adj = static_cast<uint8_t>(qMin(255.0f, left * gain));
+			uint8_t right_adj = static_cast<uint8_t>(qMin(255.0f, right * gain));
+			if(!logged_first_rumble && (left || right))
+			{
+				logged_first_rumble = true;
+				CHIAKI_LOGI(log.GetChiakiLog(), "Vibración: primera vibración clásica de la PS5 (%u, %u), enviada como (%u, %u)",
+					(unsigned)left, (unsigned)right, (unsigned)left_adj, (unsigned)right_adj);
+			}
 			QMetaObject::invokeMethod(this, [this, left, right, left_adj, right_adj]() {
 				for(auto controller : controllers)
 				{
@@ -2493,6 +2632,8 @@ void StreamSession::Event(ChiakiEvent *event)
 			break;
 		}
 		case CHIAKI_EVENT_HAPTIC_INTENSITY: {
+			CHIAKI_LOGI(log.GetChiakiLog(), "Vibración: la PS5 pide intensidad %s",
+				event->intensity == Off ? "apagada" : event->intensity == Weak ? "débil" : event->intensity == Medium ? "media" : "fuerte");
 			switch(event->intensity)
 			{
 				case Off: {

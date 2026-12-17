@@ -1,6 +1,22 @@
 <RCC>
   <qresource prefix="/icons">
     <file>settings-20px.svg</file>
+    <file>particle-glow.png</file>
+    <file>hh-play.svg</file>
+    <file>hh-mic.svg</file>
+    <file>hh-mic-off.svg</file>
+    <file>hh-volume.svg</file>
+    <file>hh-vibration.svg</file>
+    <file>hh-aspect.svg</file>
+    <file>hh-quality.svg</file>
+    <file>hh-moon.svg</file>
+    <file>hh-power.svg</file>
+    <file>hh-touchpad.svg</file>
+    <file>hh-tune.svg</file>
+    <file>hh-display.svg</file>
+    <file>portal-core.png</file>
+    <file>portal-glow.png</file>
+    <file>portal-thumb.png</file>
     <file>add-24px.svg</file>
     <file>discover-24px.svg</file>
     <file>discover-off-24px.svg</file>
@@ -29,5 +45,8 @@
     <file alias="FSR.glsl">shaders/FSR.glsl</file>
     <file alias="FSRCNNX_x2_8-0-4-1.glsl">shaders/FSRCNNX_x2_8-0-4-1.glsl</file>
     <file alias="FSRCNNX_x2_16-0-4-1.glsl">shaders/FSRCNNX_x2_16-0-4-1.glsl</file>
+  </qresource>
+  <qresource prefix="/i18n">
+    <file alias="chiaki_es.qm">i18n/chiaki_es.qm</file>
   </qresource>
 </RCC>

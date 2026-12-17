@@ -2881,9 +2881,9 @@ void QmlMainWindow::setSettings(Settings *new_settings)
     QString profile = settings->GetCurrentProfile();
     qCCritical(chiakiGui) << "Current Profile: " << profile;
     if(profile.isEmpty())
-        QGuiApplication::setApplicationDisplayName("chiaki-ng");
+        QGuiApplication::setApplicationDisplayName("ATENEA: Portal");
     else
-        QGuiApplication::setApplicationDisplayName(QString("chiaki-ng:%1").arg(profile));
+        QGuiApplication::setApplicationDisplayName(QString("ATENEA: Portal (%1)").arg(profile));
     this->setTitle(QGuiApplication::applicationDisplayName());
 }
 
@@ -2913,7 +2913,7 @@ void QmlMainWindow::show()
     auto screen_size = QGuiApplication::primaryScreen()->availableSize();
     resize(screen_size);
 
-    if (qEnvironmentVariable("XDG_CURRENT_DESKTOP") == "gamescope")
+    if (consoleFullscreen())
         fullscreenTime();
     else
     {
@@ -5264,7 +5264,9 @@ renderer_backend_ready:
             quick_need_render.storeRelaxed(1);
             setStreamMaxFPS(60);
             setStreamWindowAdjustable(false);
-            if(qEnvironmentVariable("XDG_CURRENT_DESKTOP") != "gamescope")
+            if(consoleFullscreen())
+                fullscreenTime();
+            else
             {
                 if(!this->settings->GetGeometry().isEmpty())
                 {
@@ -5366,6 +5368,19 @@ void QmlMainWindow::drainRenderThread()
 
     // Wait for queued render work to finish before tearing down libplacebo stuff which can cause crash on closing stream
     QMetaObject::invokeMethod(quick_render, []() {}, Qt::BlockingQueuedConnection);
+}
+
+// ATENEA_WINDOWED=1 deja la app en ventana en Windows; ATENEA_FULLSCREEN=1 fuerza la pantalla completa
+// en otros sistemas (pruebas).
+bool QmlMainWindow::consoleFullscreen()
+{
+    if (qEnvironmentVariable("XDG_CURRENT_DESKTOP") == "gamescope")
+        return true;
+#ifdef Q_OS_WINDOWS
+    return !qEnvironmentVariableIsSet("ATENEA_WINDOWED");
+#else
+    return qEnvironmentVariableIsSet("ATENEA_FULLSCREEN");
+#endif
 }
 
 void QmlMainWindow::normalTime()
@@ -7710,6 +7725,15 @@ bool QmlMainWindow::event(QEvent *event)
         if (static_cast<QMouseEvent*>(event)->source() != Qt::MouseEventNotSynthesized)
             return true;
         if (session && !grab_input) {
+            // Rediseño handheld: un clic que empieza sobre el mini-overlay es para la interfaz.
+            if (event->type() == QEvent::MouseButtonPress)
+                mouse_overlay_active = touch_overlay_rect.contains(static_cast<QMouseEvent*>(event)->position());
+            if (mouse_overlay_active) {
+                QGuiApplication::sendEvent(quick_window, event);
+                if (event->type() == QEvent::MouseButtonRelease)
+                    mouse_overlay_active = false;
+                return true;
+            }
             if (event->type() == QEvent::MouseMove)
                 session->HandleMouseMoveEvent(static_cast<QMouseEvent*>(event), width(), height());
             else if (event->type() == QEvent::MouseButtonPress)
@@ -7750,7 +7774,25 @@ bool QmlMainWindow::event(QEvent *event)
     case QEvent::TouchUpdate:
     case QEvent::TouchEnd:
         if (session && !grab_input) {
-            session->HandleTouchEvent(static_cast<QTouchEvent*>(event), width(), height());
+            // Rediseño handheld: si todos los dedos empiezan sobre el mini-overlay (botón PS / panel
+            // táctil), ese toque es para la interfaz y no se manda a la consola como toque del panel.
+            auto touch_event = static_cast<QTouchEvent*>(event);
+            if (event->type() == QEvent::TouchBegin) {
+                touch_overlay_active = !touch_overlay_rect.isEmpty() && !touch_event->points().isEmpty();
+                for (const auto &point : touch_event->points()) {
+                    if (!touch_overlay_rect.contains(point.position())) {
+                        touch_overlay_active = false;
+                        break;
+                    }
+                }
+            }
+            if (touch_overlay_active) {
+                QGuiApplication::sendEvent(quick_window, event);
+                if (event->type() == QEvent::TouchEnd)
+                    touch_overlay_active = false;
+                return true;
+            }
+            session->HandleTouchEvent(touch_event, width(), height());
             return true;
         }
         QGuiApplication::sendEvent(quick_window, event);

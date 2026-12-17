@@ -104,6 +104,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_init(ChiakiStreamConnecti
 	stream_connection->should_stop = false;
 	stream_connection->remote_disconnected = false;
 	stream_connection->remote_disconnect_reason = NULL;
+	stream_connection->remote_finished_by_ctrl = false;
 
 	return CHIAKI_ERR_SUCCESS;
 
@@ -172,6 +173,9 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_run(ChiakiStreamConnectio
 
 	err = chiaki_mutex_lock(&stream_connection->state_mutex);
 	assert(err == CHIAKI_ERR_SUCCESS);
+	// Rediseño handheld: un fin que llegó antes (p. ej. en un intento anterior) no aplica a esta conexión.
+	stream_connection->remote_disconnected = false;
+	stream_connection->remote_finished_by_ctrl = false;
 
 #define CHECK_STOP(quit_label) do { \
 	if(stream_connection->should_stop) \
@@ -392,6 +396,21 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_stop(ChiakiStreamConnecti
 	ChiakiErrorCode unlock_err = chiaki_mutex_unlock(&stream_connection->state_mutex);
 	err = chiaki_cond_signal(&stream_connection->state_cond);
 	return err == CHIAKI_ERR_SUCCESS ? unlock_err : err;
+}
+
+CHIAKI_EXPORT void chiaki_stream_connection_remote_finished(ChiakiStreamConnection *stream_connection)
+{
+	if(chiaki_mutex_lock(&stream_connection->state_mutex) != CHIAKI_ERR_SUCCESS)
+		return;
+	if(!stream_connection->remote_disconnected)
+	{
+		stream_connection->remote_disconnected = true;
+		stream_connection->remote_finished_by_ctrl = true;
+		free(stream_connection->remote_disconnect_reason);
+		stream_connection->remote_disconnect_reason = strdup("Remote Play finished by the console");
+	}
+	chiaki_mutex_unlock(&stream_connection->state_mutex);
+	chiaki_cond_signal(&stream_connection->state_cond);
 }
 
 static void stream_connection_takion_cb(ChiakiTakionEvent *event, void *user)
@@ -663,6 +682,9 @@ static void stream_connection_takion_data_handle_disconnect(ChiakiStreamConnecti
 	CHIAKI_LOGI(stream_connection->log, "Remote disconnected from StreamConnection with reason \"%s\"", reason);
 
 	stream_connection->remote_disconnected = true;
+	// Rediseño handheld: el motivo de Takion (p. ej. «Server shutting down» al entrar en reposo) manda sobre
+	// el fin del Ctrl, para no reconectar a una PS5 que se está apagando.
+	stream_connection->remote_finished_by_ctrl = false;
 	free(stream_connection->remote_disconnect_reason);
 	stream_connection->remote_disconnect_reason = strdup(reason);
 	chiaki_cond_signal(&stream_connection->state_cond);

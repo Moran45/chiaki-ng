@@ -32,6 +32,7 @@
 #include <QDesktopServices>
 #include <QtConcurrent>
 #include <QTimer>
+#include <QDateTime>
 
 extern "C" {
 #include <chiaki/time.h>
@@ -762,7 +763,9 @@ void QmlBackend::setConnectState(PsnConnectState connect_state)
     psn_connect_state = connect_state;
     if(connect_state == PsnConnectState::ConnectFailed)
     {
-        if(!this->settings->GetGeometry().isEmpty())
+        if(QmlMainWindow::consoleFullscreen())
+            window->fullscreenTime();
+        else if(!this->settings->GetGeometry().isEmpty())
         {
             window->setGeometry(this->settings->GetGeometry());
             window->normalTime();
@@ -1164,7 +1167,35 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
         if (session != session_for_connections)
             return;
 
-        if (chiaki_quit_reason_is_error(reason)) {
+        bool auto_reconnect = false;
+        if (reason == CHIAKI_QUIT_REASON_CTRL_REMOTE_FINISHED) {
+            // Rediseño handheld: por PSN la ruta de la Ally hacia la PS5 a veces se cae y la PS5 termina la
+            // sesión. Se reconecta sola (hasta 3 veces en 10 min) en vez de pedir que se conecte a mano.
+            const qint64 now_ms = QDateTime::currentMSecsSinceEpoch();
+            remote_finished_reconnects.removeIf([now_ms](qint64 t) { return now_ms - t > 10 * 60 * 1000; });
+            if (remote_finished_reconnects.size() < 3) {
+                remote_finished_reconnects.append(now_ms);
+                qCInfo(chiakiGui) << "La PS5 terminó la sesión; reconexión automática"
+                                  << remote_finished_reconnects.size() << "de 3";
+                resume_session = true;
+                auto_reconnect = true;
+            }
+        }
+
+        if (auto_reconnect) {
+            // sin aviso: se vuelve a conectar en unos segundos
+        } else if (reason == CHIAKI_QUIT_REASON_CTRL_LOGIN_REFUSED) {
+            // Rediseño handheld: la causa típica es la pantalla para elegir usuario en la tele.
+            emit sessionError(tr("La PS5 rechazó la conexión"),
+                tr("No aceptó el inicio de sesión de Remote Play. Suele pasar cuando en la tele está la "
+                   "pantalla para elegir usuario o hay un aviso abierto.\n\nElige tu usuario con el control, "
+                   "o pon la PS5 en reposo, y vuelve a conectar."));
+        } else if (reason == CHIAKI_QUIT_REASON_CTRL_REMOTE_FINISHED) {
+            // Rediseño handheld: antes la imagen se quedaba congelada en este caso.
+            emit sessionError(tr("La PS5 cerró la conexión"),
+                tr("La consola terminó la sesión de Remote Play varias veces seguidas. Suele ser la red "
+                   "(el internet de alguna de las dos casas).\n\nVuelve a conectar en un momento."));
+        } else if (chiaki_quit_reason_is_error(reason)) {
             QString m = tr("Chiaki Session has quit") + ":\n" + chiaki_quit_reason_string(reason);
             if (!reason_str.isEmpty())
                 m += "\n" + tr("Reason") + ": \"" + reason_str + "\"";
@@ -1192,6 +1223,9 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
             QTimer::singleShot(2000, this, &QmlBackend::resumeFromSleep);
         else
             windows_wake_sleep->setWakeState(WindowsWakeState::Sleeping);
+#else
+        if (auto_reconnect)
+            QTimer::singleShot(2000, this, &QmlBackend::resumeFromSleep);
 #endif
     });
 

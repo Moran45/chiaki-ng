@@ -165,6 +165,10 @@ CHIAKI_EXPORT const char *chiaki_quit_reason_string(ChiakiQuitReason reason)
 			return "Remote has disconnected from Stream Connection the because Server shut down";
 		case CHIAKI_QUIT_REASON_PSN_REGIST_FAILED:
 			return "The Console Registration using PSN has failed";
+		case CHIAKI_QUIT_REASON_CTRL_LOGIN_REFUSED:
+			return "The Console refused the Remote Play login";
+		case CHIAKI_QUIT_REASON_CTRL_REMOTE_FINISHED:
+			return "The Console ended the Remote Play session";
 		case CHIAKI_QUIT_REASON_NONE:
 		default:
 			return "Unknown";
@@ -686,6 +690,8 @@ ctrl_failed:
 		CHIAKI_LOGE(session->log, "Remote disconnected from StreamConnection");
 		if(!strcmp(session->stream_connection.remote_disconnect_reason, "Server shutting down"))
 			session->quit_reason = CHIAKI_QUIT_REASON_STREAM_CONNECTION_REMOTE_SHUTDOWN;
+		else if(session->stream_connection.remote_finished_by_ctrl)
+			session->quit_reason = CHIAKI_QUIT_REASON_CTRL_REMOTE_FINISHED;
 		else
 			session->quit_reason = CHIAKI_QUIT_REASON_STREAM_CONNECTION_REMOTE_DISCONNECTED;
 		session->quit_reason_str = strdup(session->stream_connection.remote_disconnect_reason);
