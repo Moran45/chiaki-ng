@@ -233,6 +233,19 @@ void QmlSettings::setLogSanitize(bool enabled)
     emit logSanitizeChanged();
 }
 
+bool QmlSettings::frameGeneration() const
+{
+    return settings->GetFrameGenerationEnabled();
+}
+
+void QmlSettings::setFrameGeneration(bool enabled)
+{
+    if (settings->GetFrameGenerationEnabled() == enabled)
+        return;
+    settings->SetFrameGenerationEnabled(enabled);
+    emit frameGenerationChanged();
+}
+
 bool QmlSettings::vSyncEnabled() const
 {
     return settings->GetVSyncEnabled();
@@ -1892,6 +1905,7 @@ void QmlSettings::refreshAllKeys()
     emit logVerboseChanged();
     emit logSanitizeChanged();
     emit vSyncEnabledChanged();
+    emit frameGenerationChanged();
     emit hapticOverrideChanged();
     emit rumbleHapticsIntensityChanged();
     emit buttonsByPositionChanged();

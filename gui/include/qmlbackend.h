@@ -1,10 +1,13 @@
 #pragma once
 
+#include "frameinterpolator.h"
 #include "streamsession.h"
 #include "discoverymanager.h"
 #include "qmlmainwindow.h"
 #include "qmlcontroller.h"
 #include "qmlsettings.h"
+
+#include <memory>
 
 #include <QObject>
 #include <QMutex>
@@ -81,6 +84,9 @@ class QmlBackend : public QObject
     Q_PROPERTY(QmlMainWindow* window READ qmlWindow CONSTANT)
     Q_PROPERTY(QmlSettings* settings READ qmlSettings CONSTANT)
     Q_PROPERTY(StreamSession* session READ qmlSession NOTIFY sessionChanged)
+    Q_PROPERTY(bool frameGenerationAvailable READ frameGenerationAvailable CONSTANT)
+    // La sesión actual se pidió a 30 fps para generar cuadros (aunque ahora esté en pausa)
+    Q_PROPERTY(bool frameGenerationSession READ frameGenerationSession NOTIFY sessionChanged)
     Q_PROPERTY(QList<QmlController*> controllers READ qmlControllers NOTIFY controllersChanged)
     Q_PROPERTY(bool discoveryEnabled READ discoveryEnabled WRITE setDiscoveryEnabled NOTIFY discoveryEnabledChanged)
     Q_PROPERTY(QVariantList hosts READ hosts NOTIFY hostsChanged)
@@ -176,6 +182,9 @@ public:
     void applyStartupWindowSizing();
 
     void goToSleep();
+
+    bool frameGenerationAvailable() const { return FrameInterpolator::Available(); }
+    bool frameGenerationSession() const   { return frame_interpolator != nullptr; }
 
     bool zeroCopy()        { return !disable_zero_copy; };
     void disableZeroCopy() { disable_zero_copy = true; };
@@ -288,6 +297,7 @@ private:
     QmlMainWindow *window = {};
     StreamSession *session = {};
     QThread *frame_thread = {};
+    std::unique_ptr<FrameInterpolator> frame_interpolator;
     QTimer *psn_reconnect_timer = {};
     QTimer *psn_auto_connect_timer = {};
     QTimer *wakeup_start_timer = {};

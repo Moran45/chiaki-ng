@@ -263,6 +263,10 @@ class Settings : public QObject
 		// Rediseño handheld: activada por defecto; sin ella Vulkan presenta en IMMEDIATE y se ve tearing.
 		bool GetVSyncEnabled() const           { return settings.value("settings/vsync", true).toBool(); }
 		void SetVSyncEnabled(bool enabled)     { settings.setValue("settings/vsync", enabled); }
+
+		// Rediseño handheld: pedir 30 fps a la PS5 y generar los cuadros intermedios en esta máquina
+		bool GetFrameGenerationEnabled() const       { return settings.value("settings/frame_generation", false).toBool(); }
+		void SetFrameGenerationEnabled(bool enabled) { settings.setValue("settings/frame_generation", enabled); }
 		uint32_t GetLogLevelMask();
 
 		bool GetHideCursor() const				{ return settings.value("settings/hide_cursor", true).toBool(); }

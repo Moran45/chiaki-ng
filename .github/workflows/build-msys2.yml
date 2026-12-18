@@ -33,6 +33,7 @@ jobs:
           update: true
           install: git diffutils
           pacboy: >-
+            amf-headers:p
             ca-certificates:p
             cc:p
             cmake:p

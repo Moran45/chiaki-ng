@@ -48,6 +48,8 @@ FocusScope {
             { id: "quality", icon: "qrc:/icons/hh-quality.svg", title: qsTr("Calidad") },
             { id: "display", icon: "qrc:/icons/hh-display.svg", title: qsTr("Pantalla") }
         ];
+        if (Chiaki.frameGenerationAvailable)
+            a.push({ id: "framegen", icon: "qrc:/icons/hh-framegen.svg", title: qsTr("Fluidez") });
         if (Chiaki.window.videoPreset == ChiakiWindow.VideoPreset.Custom)
             a.push({ id: "placebo", icon: "qrc:/icons/hh-tune.svg", title: qsTr("Ajuste fino") });
         a.push({ id: "rest", icon: "qrc:/icons/hh-moon.svg", title: qsTr("Reposo de la PS5") });
@@ -82,6 +84,9 @@ FocusScope {
             if (Chiaki.window.videoMode == ChiakiWindow.VideoMode.Stretch) return qsTr("Estirada");
             return qsTr("Normal");
         case "quality": { const i = presetIndex(); return i >= 0 ? presets[i].n : ""; }
+        case "framegen":
+            if (!Chiaki.settings.frameGeneration) return qsTr("Original");
+            return Chiaki.frameGenerationSession ? qsTr("30 → 60 fps") : qsTr("Al reconectar");
         case "rest": return armed === "rest" ? qsTr("Pulsa A otra vez") : qsTr("Desconecta y duerme la consola");
         case "disconnect": return armed === "disconnect" ? qsTr("Pulsa A otra vez") : qsTr("La consola sigue encendida");
         case "ps": return qsTr("Centro de control");
@@ -125,6 +130,7 @@ FocusScope {
             Chiaki.settings.videoPreset = next;
             break;
         }
+        case "framegen": Chiaki.settings.frameGeneration = !Chiaki.settings.frameGeneration; break;
         case "display": qm.displaySettingsRequested(); break;
         case "placebo": qm.placeboSettingsRequested(); break;
         case "rest":

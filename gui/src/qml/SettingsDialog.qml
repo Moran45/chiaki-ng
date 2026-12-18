@@ -926,6 +926,24 @@ DialogView {
 
                     Label {
                         Layout.alignment: Qt.AlignRight
+                        visible: Chiaki.frameGenerationAvailable
+                        text: qsTr("Frame Generation (30 to 60 fps):")
+                    }
+
+                    C.CheckBox {
+                        visible: Chiaki.frameGenerationAvailable
+                        checked: Chiaki.settings.frameGeneration
+                        onToggled: Chiaki.settings.frameGeneration = checked
+                    }
+
+                    Label {
+                        Layout.alignment: Qt.AlignRight
+                        visible: Chiaki.frameGenerationAvailable
+                        text: qsTr("(Unchecked)")
+                    }
+
+                    Label {
+                        Layout.alignment: Qt.AlignRight
                         text: qsTr("Render Preset:")
                     }
 

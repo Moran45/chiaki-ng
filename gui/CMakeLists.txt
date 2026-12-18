@@ -52,6 +52,8 @@ set(SOURCE_FILES
 	src/qmlsettings.cpp
 	include/qmlsvgprovider.h
 	src/qmlsvgprovider.cpp
+	include/frameinterpolator.h
+	src/frameinterpolator.cpp
 	include/systemdinhibit.h
 	src/systemdinhibit.cpp
 	)
@@ -88,11 +90,26 @@ elseif(WIN32)
 	)
 endif()
 
+# Generación de cuadros con AMF (AMD). Solo hacen falta las cabeceras: el driver trae la biblioteca.
+if(WIN32)
+	find_path(AMF_INCLUDE_DIR AMF/components/FRC.h)
+	if(AMF_INCLUDE_DIR)
+		message(STATUS "Frame generation (AMF FRC): enabled, ${AMF_INCLUDE_DIR}")
+		list(APPEND SOURCE_FILES include/amffrc.h src/amffrc.cpp)
+	else()
+		message(STATUS "Frame generation (AMF FRC): disabled, AMF headers not found")
+	endif()
+endif()
+
 add_executable(chiaki WIN32
 		${RESOURCE_FILES}
 		${SOURCE_FILES}
 )
 target_include_directories(chiaki PRIVATE include)
+if(WIN32 AND AMF_INCLUDE_DIR)
+	target_compile_definitions(chiaki PRIVATE CHIAKI_HAVE_AMF_FRC)
+	target_link_libraries(chiaki ole32 oleaut32)
+endif()
 
 add_library(placebo-libav-impl src/libav_impl.c)
 target_link_libraries(placebo-libav-impl PkgConfig::LIBPLACEBO FFMPEG::avcodec FFMPEG::avutil FFMPEG::avformat)

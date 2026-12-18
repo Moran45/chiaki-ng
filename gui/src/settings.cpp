@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 
 #include <settings.h>
+#include <frameinterpolator.h>
 #include <SDL.h>
 #include <QFile>
 #include <QFileInfo>
@@ -1128,10 +1129,18 @@ ChiakiConnectVideoProfile Settings::GetVideoProfileRemotePS4()
 	return profile;
 }
 
+// Con la generación de cuadros siempre se piden 30: a 60, un juego de 30 llega con cada cuadro repetido
+// y no hay nada que interpolar.
+static ChiakiVideoFPSPreset FrameGenerationFPS(const Settings &settings, ChiakiVideoFPSPreset configured)
+{
+	return settings.GetFrameGenerationEnabled() && FrameInterpolator::Available()
+		? CHIAKI_VIDEO_FPS_PRESET_30 : configured;
+}
+
 ChiakiConnectVideoProfile Settings::GetVideoProfileLocalPS5()
 {
 	ChiakiConnectVideoProfile profile = {};
-	chiaki_connect_video_profile_preset(&profile, GetResolutionLocalPS5(), GetFPSLocalPS5());
+	chiaki_connect_video_profile_preset(&profile, GetResolutionLocalPS5(), FrameGenerationFPS(*this, GetFPSLocalPS5()));
 	unsigned int bitrate = GetBitrateLocalPS5();
 	if(bitrate)
 		profile.bitrate = bitrate;
@@ -1142,7 +1151,7 @@ ChiakiConnectVideoProfile Settings::GetVideoProfileLocalPS5()
 ChiakiConnectVideoProfile Settings::GetVideoProfileRemotePS5()
 {
 	ChiakiConnectVideoProfile profile = {};
-	chiaki_connect_video_profile_preset(&profile, GetResolutionRemotePS5(), GetFPSRemotePS5());
+	chiaki_connect_video_profile_preset(&profile, GetResolutionRemotePS5(), FrameGenerationFPS(*this, GetFPSRemotePS5()));
 	unsigned int bitrate = GetBitrateRemotePS5();
 	if(bitrate)
 		profile.bitrate = bitrate;

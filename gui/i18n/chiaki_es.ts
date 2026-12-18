@@ -2295,6 +2295,10 @@ Permite:
         <translation>Sincronización vertical:</translation>
     </message>
     <message>
+        <source>Frame Generation (30 to 60 fps):</source>
+        <translation>Generar cuadros (30 a 60 fps):</translation>
+    </message>
+    <message>
         <source>Render Preset:</source>
         <translation>Preset de renderizado:</translation>
     </message>

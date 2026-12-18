@@ -314,6 +314,10 @@ QmlBackend::QmlBackend(Settings *settings, QmlMainWindow *window)
     setConnectState(PsnConnectState::NotStarted);
     connect(settings_qml, &QmlSettings::audioVolumeChanged, this, &QmlBackend::updateAudioVolume);
     connect(settings_qml, &QmlSettings::placeboChanged, window, &QmlMainWindow::updatePlacebo);
+    connect(settings_qml, &QmlSettings::frameGenerationChanged, this, [this]() {
+        if (frame_interpolator)
+            frame_interpolator->SetEnabled(this->settings->GetFrameGenerationEnabled());
+    });
         connect(settings_qml,
             &QmlSettings::vSyncEnabledChanged,
             window,
@@ -541,6 +545,9 @@ void QmlBackend::teardownSession()
     if (QObject *frame_ctx = frame_thread ? frame_thread->parent() : nullptr) {
         QMetaObject::invokeMethod(frame_ctx, []() {}, Qt::BlockingQueuedConnection);
     }
+
+    // The frame thread is idle, so nothing submits to it anymore; this joins its delivery thread.
+    frame_interpolator.reset();
 
     // 3) Safe now: schedule the deferred delete and drop the member.
     session->deleteLater();
@@ -1123,6 +1130,19 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
         return;
     }
 
+    // Rediseño handheld: generar los cuadros intermedios de un stream de 30 fps
+    frame_interpolator.reset();
+    if (settings->GetFrameGenerationEnabled() && connect_info.video_profile.max_fps == 30 && FrameInterpolator::Available()) {
+        QmlMainWindow *target_window = window;
+        frame_interpolator = std::make_unique<FrameInterpolator>([target_window](ChiakiFfmpegFrame frame, int32_t frames_lost) {
+            const qint64 delivery_us = static_cast<qint64>(chiaki_time_now_monotonic_us());
+            QMetaObject::invokeMethod(target_window, [target_window, frame, frames_lost, delivery_us]() mutable {
+                target_window->presentFrame(frame, frames_lost, delivery_us);
+            }, Qt::QueuedConnection);
+        });
+        window->setStreamMaxFPS(60);
+    }
+
     connect(session, &StreamSession::FfmpegFrameAvailable, frame_thread->parent(), [this, use_opengl_renderer]() {
         ChiakiFfmpegDecoder *decoder = session->GetFfmpegDecoder();
         if (!decoder) {
@@ -1153,6 +1173,11 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
 
         if (pending_recovered_frame.fetchAndStoreRelaxed(0) != 0) {
             frame.recovered = true;
+        }
+
+        if (frame_interpolator) {
+            frame_interpolator->Submit(frame, frames_lost);
+            return;
         }
 
         const qint64 delivery_us = static_cast<qint64>(chiaki_time_now_monotonic_us());
