@@ -37,7 +37,7 @@ static constexpr double MAX_GAP_S = 0.055;
 // Cuánto se recupera por cuadro el retraso acumulado tras una llegada tardía
 static constexpr int64_t CATCH_UP_US = 300;
 // Colchón para que una variación normal al generar no retrase la salida
-static constexpr int64_t MARGIN_US = 2000;
+static constexpr int64_t MARGIN_US = 4000;
 static constexpr int64_t STATS_INTERVAL_US = 30 * 1000000;
 
 static int64_t NowUs()
@@ -238,8 +238,8 @@ void FrameInterpolator::LogStats(int64_t now_us)
 		return;
 	qCInfo(chiakiGui).nospace() << "[framegen] en " << (now_us - stats_since_us) / 1000000 << " s: "
 		<< stats_generated << " generados, " << stats_passed << " sin generar, " << stats_resync << " reajustes; "
-		<< (stats_generated ? generate_sum_us / stats_generated / 1000.0 : 0.0) << " ms por cuadro (máx "
-		<< generate_max_us / 1000.0 << ")";
+		<< (stats_generated ? generate_sum_us / stats_generated / 1000.0 : 0.0) << " ms por cuadro, peor caso "
+		<< generate_max_us / 1000.0;
 	stats_since_us = now_us;
 	generate_sum_us = 0;
 	generate_max_us = 0;
